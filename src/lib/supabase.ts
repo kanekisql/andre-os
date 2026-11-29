@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/types/database";
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -14,7 +15,7 @@ export const isSupabaseConfigured = Boolean(url && publishableKey);
  * la protección de los datos depende de las políticas RLS en la base de datos.
  * Es `null` si faltan las variables de entorno.
  */
-export const supabase: SupabaseClient | null =
+export const supabase: SupabaseClient<Database> | null =
   url && publishableKey
     ? createClient(url, publishableKey, {
         auth: {

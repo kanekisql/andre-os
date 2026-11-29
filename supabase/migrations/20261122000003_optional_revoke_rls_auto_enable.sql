@@ -1,0 +1,23 @@
+-- =====================================================================
+-- 20261122000003_optional_revoke_rls_auto_enable.sql   (OPCIONAL)
+--
+-- Propósito : el linter de seguridad de Supabase avisa (WARN 0028 y 0029) de
+--             que public.rls_auto_enable() es SECURITY DEFINER y figura como
+--             ejecutable por anon y authenticated vía /rest/v1/rpc.
+--             Esa función no es de ANDRE OS: la crea la plataforma y alimenta
+--             el trigger de evento "ensure_rls" (activa RLS en tablas nuevas).
+--             Devuelve event_trigger, por lo que PostgreSQL no permite
+--             invocarla como RPC normal; el aviso es de higiene, no un
+--             agujero explotable conocido. Aun así, retirar EXECUTE a los roles
+--             del API es lo que recomienda el linter.
+-- Estado ACL antes de esta migración (consultado en el proyecto):
+--             {=X/postgres, postgres=X/postgres, anon=X/postgres,
+--              authenticated=X/postgres, service_role=X/postgres}
+-- Riesgo    : bajo. No se toca service_role ni postgres. Tras aplicarla hay que
+--             comprobar que el trigger sigue activando RLS en una tabla nueva
+--             (ver docs/DATABASE.md, "Verificación posterior").
+-- Reversión : supabase/rollback/20261122000003_optional_revoke_rls_auto_enable_down.sql
+-- Se aprueba por separado de 0001 y 0002.
+-- =====================================================================
+
+revoke execute on function public.rls_auto_enable() from public, anon, authenticated;

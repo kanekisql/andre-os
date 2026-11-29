@@ -15,12 +15,11 @@ cp .env.example .env.local   # completa con la URL y la clave publicable de Supa
 npm run dev
 ```
 
-Scripts: `npm run dev`, `npm run typecheck`, `npm run build`, `npm run preview`.
+Scripts: `npm run dev`, `npm run typecheck`, `npm test`, `npm run build`, `npm run preview`.
 
 ## Documentación
 - [Arquitectura y fases](docs/ARCHITECTURE.md)
 - [Reglas para agentes y flujo de ramas](AGENTS.md)
 
 ## Estado
-Primer entregable visual: layout, sidebar, dashboard base y componentes reutilizables.
-Los datos reales llegan con la integración de Supabase (Fases 3 y 4).
+Autenticación y Bandeja de entrada están implementadas en código. La conexión requiere variables de entorno y las migraciones de Supabase aprobadas y aplicadas; hasta entonces se muestra un error recuperable sin datos simulados. El Dashboard y los demás módulos siguen como placeholders honestos.

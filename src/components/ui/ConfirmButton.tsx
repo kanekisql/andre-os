@@ -1,0 +1,3 @@
+import { useState } from "react";
+import { Button } from "@/components/ui/Button";
+export function ConfirmButton({ onConfirm, disabled = false }: { onConfirm: () => void; disabled?: boolean }) { const [confirming, setConfirming] = useState(false); return confirming ? <span className="inline-flex gap-2"><span className="sr-only">Confirma la eliminación</span><Button size="sm" variant="secondary" disabled={disabled} onClick={() => setConfirming(false)}>Cancelar</Button><Button size="sm" disabled={disabled} onClick={() => { onConfirm(); setConfirming(false); }}>Confirmar eliminación</Button></span> : <Button size="sm" variant="ghost" disabled={disabled} aria-label="Eliminar elemento" onClick={() => setConfirming(true)}>Eliminar</Button>; }

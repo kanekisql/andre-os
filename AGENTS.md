@@ -43,3 +43,9 @@ Stack: React 19 + Vite + TypeScript + Tailwind CSS v4 + React Router + Supabase 
 
 ## Estado por fases
 Ver `docs/ARCHITECTURE.md`.
+
+## Estado actual del código
+- Fase 2 completada. Autenticación y Bandeja de entrada están implementadas en código con pruebas.
+- Las migraciones de Fase 3 están preparadas, pendientes de aprobación y aplicación; la app no se ha probado contra la base real.
+- Ejecuta `npm.cmd run typecheck`, `npm.cmd test` y `npm.cmd run build` en Windows si PowerShell bloquea `npm.ps1`.
+- Consulta `docs/DEVELOPMENT.md` para instalación, variables de entorno y checklist de nuevos módulos.

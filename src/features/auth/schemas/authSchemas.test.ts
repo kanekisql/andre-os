@@ -1,0 +1,3 @@
+import { describe, expect, it } from "vitest";
+import { loginSchema, resetPasswordSchema, signUpSchema } from "@/features/auth/schemas/authSchemas";
+describe("auth schemas",()=>{it("normaliza correo válido",()=>expect(loginSchema.parse({email:"  USER@Example.com ",password:"x"}).email).toBe("user@example.com"));it("rechaza correo mal formado",()=>expect(loginSchema.safeParse({email:"mal",password:"x"}).success).toBe(false));it("rechaza contraseña corta",()=>expect(signUpSchema.safeParse({displayName:"A",email:"a@b.com",password:"short",confirmPassword:"short"}).success).toBe(false));it("rechaza confirmación distinta",()=>expect(resetPasswordSchema.safeParse({password:"correct horse",confirmPassword:"different"}).success).toBe(false));});

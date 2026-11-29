@@ -1,7 +1,12 @@
+import { useState } from "react";
 import { NavLink } from "react-router-dom";
 import { X, Zap } from "lucide-react";
 import { primaryNav, secondaryNav, type NavItem } from "@/app/navigation";
 import { cn } from "@/lib/cn";
+import { useAuth } from "@/features/auth/useAuth";
+import { useProfile } from "@/features/profile/hooks/useProfile";
+import { Button } from "@/components/ui/Button";
+import { FormError } from "@/components/ui/FormError";
 
 interface SidebarProps {
   open: boolean;
@@ -35,6 +40,9 @@ function NavItemLink({ item, onNavigate }: { item: NavItem; onNavigate: () => vo
 }
 
 export function Sidebar({ open, onClose }: SidebarProps) {
+  const { user, signOut } = useAuth();
+  const profile = useProfile();
+  const [signOutError, setSignOutError] = useState("");
   return (
     <>
       {open ? (
@@ -83,6 +91,12 @@ export function Sidebar({ open, onClose }: SidebarProps) {
           {secondaryNav.map((item) => (
             <NavItemLink key={item.path} item={item} onNavigate={onClose} />
           ))}
+        </div>
+        <div className="mt-4 border-t border-line pt-4">
+          <p className="truncate px-3 text-sm font-medium">{profile.data?.display_name ?? user?.email ?? "Usuario"}</p>
+          {profile.error && <div className="px-2 pt-2"><FormError>{profile.error instanceof Error ? profile.error.message : "No se pudo cargar tu perfil."}</FormError><Button size="sm" variant="ghost" className="mt-2" onClick={() => void profile.refetch()}>Reintentar</Button></div>}
+          {signOutError && <div className="px-2 pt-2"><FormError>{signOutError}</FormError></div>}
+          <Button size="sm" variant="ghost" className="mt-2 w-full justify-start" onClick={() => { setSignOutError(""); void signOut().catch((error: unknown) => setSignOutError(error instanceof Error ? error.message : "No se pudo cerrar sesión.")); }}>Cerrar sesión</Button>
         </div>
       </aside>
     </>

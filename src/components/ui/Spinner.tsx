@@ -1,0 +1,1 @@
+export function Spinner({ label = "Cargando" }: { label?: string }) { return <div className="flex items-center justify-center gap-3 p-8" role="status" aria-live="polite"><span className="size-5 animate-spin rounded-full border-2 border-brand border-t-transparent" aria-hidden="true" /><span>{label}</span></div>; }
