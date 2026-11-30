@@ -1,31 +1,25 @@
 # Autenticación
 
-## Arquitectura
+Supabase Auth usa correo y contraseña con flujo PKCE. `supabase-js` persiste la sesión y el cliente procesa automáticamente el código de callback mediante `detectSessionInUrl`. La ruta pública `/auth/callback` valida enlaces OTP y espera la sesión; elimina parámetros sensibles de la URL tras procesarlos.
 
-Supabase Auth usa correo y contraseña. `supabase-js` persiste la sesión con el almacenamiento estándar de la librería (solo tokens de sesión, no datos de negocio) y la recupera al recargar. Hay un `AuthProvider` único y `ProtectedRoute` para rutas privadas; la autorización real corresponde a RLS.
+## Rutas
 
-## Rutas y eventos
+- `/login`: iniciar sesión, crear cuenta pública y solicitar recuperación.
+- `/registro`: habilitada por defecto; `VITE_ALLOW_PUBLIC_SIGNUP=false` la oculta.
+- `/recuperar`: solicita un enlace sin revelar si existe el correo.
+- `/auth/callback`: confirma correo o procesa recuperación.
+- `/restablecer`: define una contraseña nueva tras recuperación.
 
-- `/login`: iniciar sesión.
-- `/registro`: disponible solo si `VITE_ALLOW_PUBLIC_SIGNUP=true`; por defecto está desactivado.
-- `/recuperar`: solicitar recuperación sin revelar si existe el correo.
-- `/restablecer`: cambiar contraseña; también sirve para fijarla tras una invitación.
-- Las rutas privadas viven bajo `AppShell`.
+El evento `PASSWORD_RECOVERY` lleva a `/restablecer`. Los enlaces expirados muestran un mensaje seguro y permiten solicitar otro.
 
-El evento `PASSWORD_RECOVERY` lleva a `/restablecer`.
+## Configuración del dueño
 
-## Registro por invitación
-
-En la fase inicial, desactivar **Allow new users to sign up** en Supabase Dashboard e invitar desde **Authentication > Users > Invite user**. Para abrir el registro público, activar esa opción en Supabase y configurar `VITE_ALLOW_PUBLIC_SIGNUP=true`; no requiere cambios de esquema.
-
-## Configuración pendiente del dueño
-
-En Supabase, **Authentication > URL Configuration**: establecer Site URL con la URL de producción y Redirect URLs para `http://localhost:5173/**`, `https://andre-os-bay.vercel.app/**` y el comodín de previews de Vercel del equipo. El SMTP integrado de Supabase tiene un límite muy bajo de correos por hora; basta para invitar a 1–2 personas. Si el uso crece, configurar SMTP propio.
+En Supabase, Authentication > URL Configuration debe incluir la URL de producción, `http://localhost:5173/**` y los previews autorizados. El SMTP integrado tiene límites de envío; configurar SMTP propio si el uso crece.
 
 ## Perfil
 
-Al registrarse, el trigger crea `profiles` y un espacio personal. La app lee `profiles.default_workspace_id` y lo usa como `workspace_id` al crear datos.
+Al registrarse, el trigger crea `profiles` y un espacio personal. La app usa `profiles.default_workspace_id` al crear datos.
 
 ## Errores
 
-Mostrar en español los errores de credenciales inválidas, correo sin confirmar, límite de tasa y red caída. En recuperación de contraseña, nunca revelar si una dirección existe.
+Se muestran mensajes en español para credenciales inválidas, correo sin confirmar, errores de enlace, límites de envío y red. En registro y recuperación se evita revelar si un correo ya tiene cuenta.

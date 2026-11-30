@@ -1,0 +1,5 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { InfiniteData } from "@tanstack/react-query";
+import { inboxService } from "@/features/inbox/services/inboxService";
+import type { InboxPageData } from "@/features/inbox/types";
+export function useUpdateInboxItem(workspaceId:string){const qc=useQueryClient();const key=["inbox",workspaceId];return useMutation({mutationFn:({id,content}:{id:string;content:string})=>inboxService.update(id,content),onMutate:async({id,content})=>{await qc.cancelQueries({queryKey:key});const previous=qc.getQueryData<InfiniteData<InboxPageData>>(key);qc.setQueryData<InfiniteData<InboxPageData>>(key,old=>old?{...old,pages:old.pages.map(page=>({...page,items:page.items.map(item=>item.id===id?{...item,content}:item)}))}:old);return {previous};},onError:(_error,_variables,context)=>{if(context?.previous)qc.setQueryData(key,context.previous);},onSuccess:item=>qc.setQueryData<InfiniteData<InboxPageData>>(key,old=>old?{...old,pages:old.pages.map(page=>({...page,items:page.items.map(current=>current.id===item.id?item:current)}))}:old),onSettled:()=>qc.invalidateQueries({queryKey:key})});}
