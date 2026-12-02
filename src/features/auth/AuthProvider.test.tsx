@@ -70,6 +70,7 @@ describe("AuthProvider", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     queryClient.clear();
+    window.history.replaceState({}, "", "/");
     mocks.authCallback = undefined;
     mocks.getSession.mockResolvedValue({ data: { session: session("usuario-a") }, error: null });
     mocks.onAuthStateChange.mockImplementation((callback) => {
@@ -142,6 +143,33 @@ describe("AuthProvider", () => {
     await act(async () => resolveSession({ data: { session: session("usuario-a") }, error: null }));
 
     expect(screen.getByTestId("auth-state")).toHaveTextContent("authenticated:usuario-b");
+  });
+
+  it("limpia los parámetros de Auth aunque el evento llegue antes que getSession", async () => {
+    let resolveSession!: (result: { data: { session: Session }; error: null }) => void;
+    mocks.getSession.mockReturnValue(new Promise((resolve) => { resolveSession = resolve; }));
+    window.history.replaceState({}, "", "/auth/callback?code=auth-code&error=access_denied#access_token=token&refresh_token=refresh");
+    renderProvider();
+
+    emit("SIGNED_IN", session("usuario-b"));
+    await waitFor(() => expect(screen.getByTestId("auth-state")).toHaveTextContent("authenticated:usuario-b"));
+    await act(async () => resolveSession({ data: { session: session("usuario-a") }, error: null }));
+
+    expect(window.location.pathname).toBe("/auth/callback");
+    expect(window.location.search).toBe("");
+    expect(window.location.hash).toBe("");
+    expect(screen.getByTestId("auth-state")).toHaveTextContent("authenticated:usuario-b");
+  });
+
+  it("limpia los parámetros de Auth cuando getSession se resuelve primero", async () => {
+    window.history.replaceState({}, "", "/auth/callback?code=auth-code&error=access_denied#access_token=token&refresh_token=refresh");
+    renderProvider();
+
+    await waitFor(() => expect(screen.getByTestId("auth-state")).toHaveTextContent("authenticated:usuario-a"));
+
+    expect(window.location.pathname).toBe("/auth/callback");
+    expect(window.location.search).toBe("");
+    expect(window.location.hash).toBe("");
   });
 });
 
