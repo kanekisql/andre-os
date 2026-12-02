@@ -77,3 +77,36 @@
 **Contexto:** El dueño debe aprobar cambios de Supabase.  
 **Decisión:** Preparar y revisar migraciones antes de aplicarlas; esperar aprobación explícita.  
 **Consecuencia:** Los archivos SQL no cambian la base hasta que el dueño autorice su ejecución.
+
+## ADR-014 — Conversión de idea a tarea conserva la entrada de Bandeja
+
+**Estado:** Aprobada, aún no implementada.
+**Contexto:** Una idea de la Bandeja puede convertirse en una tarea y debe conservar su origen sin crear duplicados.
+**Decisión:** Mantener la entrada en Bandeja y marcarla como convertida. La unicidad de `tasks.source_inbox_item_id` deriva que una entrada solo origine una tarea.
+**Consecuencia:** La idea conserva su historial y no se crean tareas duplicadas para la misma entrada.
+
+## ADR-015 — Un día sin prioridades rompe la racha
+
+**Estado:** Aprobada, aún no implementada.
+**Contexto:** La racha diaria se calcula a partir del cumplimiento de las prioridades del día.
+**Decisión:** Un día gris, sin prioridades, rompe la racha.
+**Consecuencia:** Solo los días con prioridades y resultado exitoso mantienen la continuidad.
+
+## ADR-016 — Evaluación semanal del nivel
+
+**Estado:** Aprobada, aún no implementada.
+**Contexto:** El nivel se calcula por semana y debe respetar el calendario de cada usuario.
+**Decisión:** Evaluar de lunes a domingo en la zona horaria del usuario. Cinco o más días exitosos suben un nivel; entre cero y cuatro no lo suben.
+**Consecuencia:** El cambio de nivel se decide al cerrar la semana local del usuario.
+
+## ADR-017 — Mantener el registro público actual por ahora
+
+**Contexto:** El registro público está activo según la configuración de Supabase confirmada por el propietario.
+**Decisión:** Mantenerlo sin CAPTCHA, SMTP personalizado ni confirmación obligatoria de correo por ahora.
+**Consecuencia:** Revisar esta decisión si cambian el volumen, el riesgo o los requisitos de acceso.
+
+## ADR-018 — CSP inicialmente en Report-Only
+
+**Contexto:** Es necesario observar recursos incompatibles antes de bloquearlos en producción.
+**Decisión:** Publicar la CSP como `Content-Security-Policy-Report-Only`.
+**Consecuencia:** Revisar consola en producción y previews, corregir violaciones legítimas y evaluar luego si pasa a modo aplicado.
