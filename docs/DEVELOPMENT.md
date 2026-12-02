@@ -2,7 +2,7 @@
 
 ## Requisitos e instalación
 
-- Node.js 22.x y npm.
+- Node.js 22.13 o posterior dentro de la rama 22, o Node 24 o 26, y npm. Node 22.13 es el mínimo local por jsdom 29; Vitest 5 admite Node 22.12 o posterior dentro de 22, Node 24 y Node 26 o posterior.
 - Copia `.env.example` a `.env.local` y configura `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` con valores públicos del proyecto.
 - `VITE_ALLOW_PUBLIC_SIGNUP` solo oculta la ruta y el enlace de registro si su valor es exactamente `false`; no cambia la configuración de Auth en Supabase.
 - Instala dependencias con `npm ci` y ejecuta `npm run dev`.
@@ -20,7 +20,7 @@ En Windows usa `npm.cmd` si la política de PowerShell bloquea `npm.ps1`.
 | `npm run build` | Typecheck y build de producción |
 | `npm run preview` | Vista local del build |
 
-El proyecto declara `engines.node` como `22.x`.
+Por decisión del propietario, `package.json` no declara `engines.node`. Vercel se mantiene en Node 26.x según el ajuste del proyecto.
 
 Los scripts Vite usan `--configLoader runner`: el empaquetado estándar de configuración con esbuild puede intentar recorrer directorios por encima del workspace en algunos entornos de Codex.
 

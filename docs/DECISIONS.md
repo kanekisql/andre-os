@@ -110,3 +110,11 @@
 **Contexto:** Es necesario observar recursos incompatibles antes de bloquearlos en producción.
 **Decisión:** Publicar la CSP como `Content-Security-Policy-Report-Only`.
 **Consecuencia:** Revisar consola en producción y previews, corregir violaciones legítimas y evaluar luego si pasa a modo aplicado.
+
+## ADR-019 — No fijar `engines.node` en Fase 1
+
+**Contexto:** El desarrollo local requiere Node 22.13 como mínimo por jsdom 29; Vitest 5 también admite Node 24 y 26+. Vercel se mantiene en Node 26.x según el ajuste del proyecto.
+
+**Decisión:** No declarar `engines.node` en esta fase. Fijarlo más adelante queda como decisión futura.
+
+**Consecuencia:** El entorno local debe usar Node 22.13 o posterior dentro de la rama 22, Node 24 o Node 26; Vercel conserva Node 26.x.

@@ -4,6 +4,7 @@
 
 - H2-B está commiteado como `678ed33` en `main` y en la rama `feat/auth-inbox-supabase`.
 - Según el propietario, no verificable desde el repositorio: el despliegue de producción de `main` en `678ed33` estaba en estado READY en Vercel el 2026-12-01.
+- Según el propietario, Vercel se mantiene en Node 26.x. `package.json` no declara `engines.node`; fijarlo queda como decisión futura.
 - Según el propietario, no verificable desde el repositorio: el registro público está activo y existen cuentas reales.
 - La auditoría inicial de seguridad se realizó el 2026-12-01. Los resultados de Supabase se describen en `SECURITY.md`; su estado remoto no puede verificarse desde este repositorio.
 - Fase 1 de endurecimiento: rama `feat/fase1-endurecimiento`, preparada como serie de parches a aplicar sobre `main` (`678ed33`) en el clon local `andre-os-fase1`. Los parches se exportan aparte; el commit base local del clon no forma parte de la serie.

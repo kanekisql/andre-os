@@ -32,7 +32,7 @@ Antes de cambiar a una política aplicada, revisar la consola en producción y p
 
 ## Node en Vercel
 
-El repositorio declara `engines.node: 22.x`. La versión de Node configurada actualmente en Vercel no se verifica desde el repositorio. `engines` puede hacer que el próximo despliegue use Node 22.x y sobrescriba la versión configurada en Vercel.
+Vercel se mantiene en Node 26.x según el ajuste del proyecto. Por decisión del propietario, `package.json` no declara `engines.node`; fijar ese campo queda como una decisión futura.
 
 ## Funciones privilegiadas
 
