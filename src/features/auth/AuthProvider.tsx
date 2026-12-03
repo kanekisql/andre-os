@@ -16,10 +16,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!supabase) { setState({ status: "unauthenticated", session: null, user: null }); return; }
     let active = true;
+    let authEventReceived = false;
     let lastUserId: string | null = null;
-    void supabase.auth.getSession().then(({ data, error }) => { if (!active) return; const session = error ? null : data.session; lastUserId = session?.user.id ?? null; setState({ status: session ? "authenticated" : "unauthenticated", session, user: session?.user ?? null }); if (hasAuthParams(window.location.href)) window.history.replaceState(window.history.state, "", stripAuthParams(window.location.href)); });
+    void supabase.auth.getSession().then(({ data, error }) => {
+      if (!active) return;
+      if (!authEventReceived) {
+        const session = error ? null : data.session;
+        lastUserId = session?.user.id ?? null;
+        setState({ status: session ? "authenticated" : "unauthenticated", session, user: session?.user ?? null });
+      }
+      if (hasAuthParams(window.location.href)) window.history.replaceState(window.history.state, "", stripAuthParams(window.location.href));
+    });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
+      authEventReceived = true;
       const nextUserId = session?.user.id ?? null;
       if (lastUserId && nextUserId !== lastUserId) queryClient.clear();
       lastUserId = nextUserId;
