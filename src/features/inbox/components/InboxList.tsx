@@ -14,7 +14,14 @@ export function InboxList({ workspaceId, timezone }: { workspaceId: string; time
   const update = useUpdateInboxItem(workspaceId);
 
   if (query.isPending) return <Spinner label="Cargando tu bandeja" />;
-  if (query.isError && !query.data) return <div className="grid gap-3"><FormError>{mapSupabaseError(query.error).message}</FormError><Button variant="secondary" onClick={() => void query.refetch()}>Reintentar</Button></div>;
+  if (query.isError && !query.data) {
+    return (
+      <div className="grid gap-3">
+        <FormError>{mapSupabaseError(query.error).message}</FormError>
+        <Button variant="secondary" onClick={() => void query.refetch()}>Reintentar</Button>
+      </div>
+    );
+  }
 
   const byId = new Map(query.data.pages.flatMap((page) => page.items).map((item) => [item.id, item]));
   const items = [...byId.values()].sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
@@ -23,7 +30,15 @@ export function InboxList({ workspaceId, timezone }: { workspaceId: string; time
   const total = count.data === undefined ? undefined : Math.max(items.length, count.data);
   return (
     <section className="grid gap-3">
-      <p className="text-xs text-muted" aria-live="polite">Mostrando {items.length}{total === undefined ? "" : ` de ${total}`}</p>
+      {remove.isError && (
+        <div className="grid gap-2" role="alert">
+          <FormError>{mapSupabaseError(remove.error).message}</FormError>
+          <Button type="button" variant="secondary" onClick={() => remove.reset()}>Cerrar</Button>
+        </div>
+      )}
+      <p className="text-xs text-muted" aria-live="polite">
+        Mostrando {items.length}{total === undefined ? "" : ` de ${total}`}
+      </p>
       <ul aria-label="Ideas de tu bandeja" className="grid gap-3">
         {items.map((item) => (
           <InboxItemRow
@@ -35,8 +50,21 @@ export function InboxList({ workspaceId, timezone }: { workspaceId: string; time
           />
         ))}
       </ul>
-      {query.isFetchNextPageError && <div className="grid gap-2" role="alert"><FormError>{mapSupabaseError(query.error).message}</FormError><Button variant="secondary" onClick={() => void query.fetchNextPage()}>Reintentar</Button></div>}
-      {query.hasNextPage && <Button variant="secondary" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? "Cargando…" : "Cargar más"}</Button>}
+      {query.isFetchNextPageError && (
+        <div className="grid gap-2" role="alert">
+          <FormError>{mapSupabaseError(query.error).message}</FormError>
+          <Button variant="secondary" onClick={() => void query.fetchNextPage()}>Reintentar</Button>
+        </div>
+      )}
+      {query.hasNextPage && (
+        <Button
+          variant="secondary"
+          disabled={query.isFetchingNextPage}
+          onClick={() => void query.fetchNextPage()}
+        >
+          {query.isFetchingNextPage ? "Cargando…" : "Cargar más"}
+        </Button>
+      )}
     </section>
   );
 }
