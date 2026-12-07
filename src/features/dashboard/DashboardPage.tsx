@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, Flame, ListChecks } from "lucide-react";
+import { AlertCircle, CheckCircle2, Flame } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { StatCard } from "@/components/ui";
 import { formatLongDate, getGreeting } from "@/lib/date";
@@ -11,6 +11,7 @@ import { HabitsCard } from "./HabitsCard";
 import { LevelCard } from "./LevelCard";
 import { NextActionCard } from "./NextActionCard";
 import { WeeklyProgressCard } from "./WeeklyProgressCard";
+import { PendingIdeasStat } from "./PendingIdeasStat";
 
 export function DashboardPage() {
   const now = new Date();
@@ -30,7 +31,7 @@ export function DashboardPage() {
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Pendientes" value={null} icon={ListChecks} />
+        <PendingIdeasStat />
         <StatCard label="Completadas" value={null} icon={CheckCircle2} />
         <StatCard label="Atrasadas" value={null} icon={AlertCircle} />
         <StatCard label="Racha actual" value={null} icon={Flame} />
