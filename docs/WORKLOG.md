@@ -32,3 +32,5 @@ Los resultados históricos de H2-B y sus comprobaciones remotas, consignados en 
 - Probar en navegador real el registro, inicio de sesión, persistencia de sesión y recuperación de contraseña.
 - Revisar CSP Report-Only en producción y previews antes de considerar una política aplicada.
 - No aplicar migraciones ni cambiar Supabase/Vercel sin aprobación explícita del propietario.
+
+- F3-T1 (2026-12-06): migración local de public.tasks, guion RLS manual y documentación de impacto preparados; **no aplicada**. Pendiente revisión y autorización para aplicar.
