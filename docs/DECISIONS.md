@@ -118,3 +118,17 @@
 **Decisión:** No declarar `engines.node` en esta fase. Fijarlo más adelante queda como decisión futura.
 
 **Consecuencia:** El entorno local debe usar Node 22.13 o posterior dentro de la rama 22, Node 24 o Node 26; Vercel conserva Node 26.x.
+
+## ADR-020 — Bandeja, conteo y paginación de Fase 2
+
+**Estado:** Aprobada para Fase 2; las verificaciones contra cuentas reales quedan pendientes.
+
+**Contexto:** El Dashboard necesita una cifra coherente con la Bandeja y la lista puede crecer sin cargar todas las filas a la vez.
+
+**Decisión:** Paginar por cursor en páginas de 20 y mostrar «Mostrando X de Y». «Pendientes» representa las ideas que siguen en la Bandeja durante Fase 2; en Fase 3/4 se redefinirá como tareas abiertas, con sus estados, y la cifra de Bandeja podrá mostrarse por separado. Una idea convertida se conserva y se marca a través de `tasks.source_inbox_item_id`, único por entrada; Fase 2 no requiere migración para habilitar conversión.
+
+La política de lectura de `inbox_items` se revisará si se habilitan espacios compartidos, para confirmar que la membresía y el acceso por `workspace_id` expresen el modelo esperado.
+
+El borrado es optimista: se retira la fila y se ajusta el conteo antes de recibir respuesta; si falla, se revierte y el error se comunica a nivel de lista. El componente `Button` comparte un indicador de foco visible para navegación por teclado.
+
+**Consecuencia:** El cursor evita paginación por desplazamiento y la invalidación de consultas mantiene la vista sincronizada. Las cifras aún no implican comprobación en Supabase remoto ni en cuentas reales.

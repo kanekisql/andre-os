@@ -2,6 +2,9 @@
 
 ## Estado actual
 
+- Fase 2 (T1–T4), rama local `feat/fase2-inbox`: T1 quedó en la base `5fbeb0b` (2026-12-04); T2 `f64134d` (2026-12-05); T3 `0deae1b` y T3b `fe24e4e`, `35eea2a` (2026-12-05/06). T3b fue revisado y aprobado. T4 cerró localmente el 2026-12-06 en `8435467` y `46cdced`; documentación en el commit siguiente. No se publicaron commits.
+- Alcance T4: comentario de extensión restaurado; pruebas de sesión y recarga del servicio, caché/listas por workspace, captura → Bandeja → edición → borrado y estabilidad de paginación tras borrar.
+
 - H2-B está commiteado como `678ed33` en `main` y en la rama `feat/auth-inbox-supabase`.
 - Según el propietario, no verificable desde el repositorio: el despliegue de producción de `main` en `678ed33` estaba en estado READY en Vercel el 2026-12-01.
 - Según el propietario, Vercel se mantiene en Node 26.x. `package.json` no declara `engines.node`; fijarlo queda como decisión futura.
@@ -15,11 +18,15 @@
 - Prioridades, progreso semanal, nivel, objetivos, hábitos y logros siguen siendo vistas previas sin datos.
 - Las migraciones 0001 y 0002 están en el repositorio. Según el propietario, ambas se aplicaron en Supabase, RLS está activo y las 27 comprobaciones de aislamiento pasaron. La migración 0003 es opcional y quedó diferida.
 
-## Verificación local previa
+## Verificación local
 
-H2-B tuvo typecheck, 41 pruebas Vitest y build local satisfactorios según el registro de trabajo anterior. Las pruebas de aislamiento en Supabase se ejecutaron con 27 comprobaciones. Estos resultados históricos no sustituyen la verificación de esta rama.
+En T4, resultados locales: `npm.cmd run typecheck` satisfactorio; `npm.cmd test`, 18 archivos y 99 pruebas aprobados; `npm.cmd run lint`, 0 errores y exactamente 9 avisos `react-hooks` de autenticación; `npx.cmd vite --configLoader runner build --outDir dist-check --emptyOutDir false` satisfactorio (2 avisos Rollup en comentarios de Zod); `git diff --check` satisfactorio. No se ejecutaron pruebas contra Supabase remoto. El checklist de cuentas reales sigue pendiente.
+
+Los resultados históricos de H2-B y sus comprobaciones remotas, consignados en la entrada anterior de esta bitácora, no sustituyen estas verificaciones locales.
 
 ## Riesgos y trabajo pendiente
+
+- Ver `docs/QA_FASE2.md` para el checklist de dos cuentas, los resultados de QA manual pendientes y los riesgos abiertos de Fase 2.
 
 - Revisar los parches de Fase 1 y aplicarlos sobre `main` mediante el flujo habitual de revisión.
 - Probar en navegador real el registro, inicio de sesión, persistencia de sesión y recuperación de contraseña.
