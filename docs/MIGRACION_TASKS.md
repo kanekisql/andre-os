@@ -8,7 +8,7 @@ Archivo: `supabase/migrations/20261206000001_tasks.sql`. Depende de foundation (
 
 ## Esquema y seguridad
 
-- `id`, `workspace_id`, `created_by`: UUID. `created_by` toma `auth.uid()` y referencia directamente `auth.users(id)` según el diseño F3-T1.
+- `id`, `workspace_id`, `created_by`: UUID. `created_by` toma `auth.uid()` y referencia `public.profiles(id) ON DELETE CASCADE`, alineado con `inbox_items`.
 - `title`: 1–200 caracteres no blancos; `description`: hasta 2000 caracteres.
 - `status`: `todo`, `in_progress`, `done`; `priority`: `low`, `medium`, `high`.
 - `due_date` es `date`; `completed_at`, `timestamptz`; `position` ordena tareas dentro de una columna.
@@ -21,8 +21,6 @@ Archivo: `supabase/migrations/20261206000001_tasks.sql`. Depende de foundation (
 ## Impacto
 
 Añade una tabla y tres índices cuando se aplique. No modifica datos existentes ni cambia `inbox_items`; no añade RPC ni funciones `SECURITY DEFINER`. Riesgo bajo: tabla nueva y políticas propias. Las tareas se eliminan en cascada al eliminar el workspace; si se elimina una idea, la tarea se conserva y su referencia queda nula.
-
-Diferencia de referencia: `inbox_items.created_by` referencia `public.profiles(id)` con cascada; esta tabla usa la referencia directa solicitada a `auth.users(id)` y no especifica acción de borrado (NO ACTION). Revisar antes de aplicar si se requiere alineación con inbox_items.
 
 ## Aplicación autorizada
 

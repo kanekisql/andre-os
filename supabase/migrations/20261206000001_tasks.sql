@@ -15,7 +15,7 @@ begin;
 create table public.tasks (
   id                    uuid primary key default gen_random_uuid(),
   workspace_id          uuid not null references public.workspaces (id) on delete cascade,
-  created_by            uuid not null default auth.uid() references auth.users (id),
+  created_by            uuid not null default auth.uid() references public.profiles (id) on delete cascade,
   title                 text not null check (char_length(btrim(title)) between 1 and 200),
   description           text check (description is null or char_length(description) <= 2000),
   status                text not null default 'todo' check (status in ('todo', 'in_progress', 'done')),
