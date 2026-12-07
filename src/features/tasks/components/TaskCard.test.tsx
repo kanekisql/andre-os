@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { TaskCard } from "@/features/tasks/components/TaskCard";
@@ -13,8 +14,8 @@ const renderCard = (overrides: Partial<Task> = {}, options: { onDelete?: () => P
   const onDelete = options.onDelete ?? vi.fn(async () => undefined);
   const onMove = options.onMove ?? vi.fn();
   const onEdit = vi.fn();
-  render(<TaskCard task={{ ...task, ...overrides }} timezone="UTC" onEdit={onEdit} onDelete={onDelete} onMove={onMove} />);
-  return { onDelete, onMove, onEdit };
+  const view = render(<MemoryRouter><TaskCard task={{ ...task, ...overrides }} timezone="UTC" onEdit={onEdit} onDelete={onDelete} onMove={onMove} /></MemoryRouter>);
+  return { ...view, onDelete, onMove, onEdit };
 };
 
 describe("tarjeta de tarea", () => {
@@ -40,6 +41,17 @@ describe("tarjeta de tarea", () => {
     expect(screen.queryByText("Atrasada")).not.toBeInTheDocument();
     expect(screen.getByText("Completada")).toHaveAttribute("title", expect.stringContaining("Completada:"));
     expect(screen.getByRole("heading", { name: "Revisar propuesta" }).className).toContain("line-through");
+  });
+
+  it("enlaza con la Bandeja solo si la tarea conserva su idea de origen", () => {
+    const { rerender } = renderCard();
+    expect(screen.queryByRole("link", { name: "Desde la Bandeja" })).not.toBeInTheDocument();
+    rerender(
+      <MemoryRouter>
+        <TaskCard task={{ ...task, source_inbox_item_id: "idea-id" }} timezone="UTC" onEdit={vi.fn()} onDelete={vi.fn(async () => undefined)} onMove={vi.fn()} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: "Desde la Bandeja" })).toHaveAttribute("href", "/bandeja");
   });
 
   it("mueve a otra columna", () => {

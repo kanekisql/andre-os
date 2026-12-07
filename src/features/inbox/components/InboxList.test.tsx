@@ -1,19 +1,33 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { InboxItem } from "@/features/inbox/types";
 
-const mocks = vi.hoisted(() => ({ list: vi.fn(), count: vi.fn(), remove: vi.fn(), update: vi.fn() }));
+const mocks = vi.hoisted(() => ({ list: vi.fn(), count: vi.fn(), remove: vi.fn(), update: vi.fn(), listTasks: vi.fn(), createTask: vi.fn() }));
 vi.mock("@/features/inbox/services/inboxService", () => ({ inboxService: { listInboxItems: mocks.list, countInboxItems: mocks.count, deleteInboxItem: mocks.remove, update: mocks.update } }));
+vi.mock("@/features/tasks/services/taskService", () => ({ taskService: { listTasks: mocks.listTasks, createTask: mocks.createTask } }));
 import { InboxList } from "@/features/inbox/components/InboxList";
+import type { Task } from "@/features/tasks/types";
+import { TaskBoard } from "@/features/tasks/components/TaskBoard";
+import { AppError } from "@/lib/errors/AppError";
 
-const workspaceId = "workspace";
+const workspaceId = "550e8400-e29b-41d4-a716-446655440000";
 const hidden = new Set<string>();
 const rows: InboxItem[] = Array.from({ length: 45 }, (_, index) => ({ id: `00000000-0000-4000-8000-${index.toString().padStart(12, "0")}`, workspace_id: workspaceId, content: `Idea ${index}`, source: "text", created_at: new Date(Date.UTC(2026, 10, 22, 12, 0, 45 - index)).toISOString() }));
 function renderList() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  const view = render(<QueryClientProvider client={client}><InboxList workspaceId={workspaceId} timezone="UTC" /></QueryClientProvider>);
+  const view = render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/bandeja"]}>
+        <Routes>
+          <Route path="/bandeja" element={<InboxList workspaceId={workspaceId} timezone="UTC" />} />
+          <Route path="/tareas" element={<TaskBoard workspaceId={workspaceId} timezone="UTC" />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
   return { ...view, client };
 }
 function cursorPage({ cursor, limit = 20 }: { cursor?: { createdAt: string; id: string }; limit?: number }) {
@@ -38,6 +52,21 @@ describe("InboxList", () => {
       item.content = content;
       return { ...item };
     });
+    mocks.listTasks.mockResolvedValue([]);
+    mocks.createTask.mockImplementation(async (input: { title: string; description: string | null; status: Task["status"]; sourceInboxItemId: string }) => ({
+      id: "created-task",
+      workspace_id: workspaceId,
+      title: input.title,
+      description: input.description,
+      status: input.status,
+      priority: "medium",
+      due_date: null,
+      completed_at: null,
+      position: 1024,
+      source_inbox_item_id: input.sourceInboxItemId,
+      created_at: "2026-11-22T12:00:00Z",
+      updated_at: "2026-11-22T12:00:00Z",
+    } satisfies Task));
   });
 
   it("muestra carga y permite reintentar un error de primera carga", async () => {
@@ -156,5 +185,144 @@ describe("InboxList", () => {
     expect(rowsOnScreen[1]).toHaveAttribute("aria-busy", "false");
     expect(screen.getAllByRole("button", { name: "Editar idea" })[1]).toBeEnabled();
     await act(async () => finish({ ...rows[0], content: "actualizada" }));
+  });
+
+  it("abre el panel con primera línea recortada a 200 y la idea completa como descripción", async () => {
+    const user = userEvent.setup();
+    const longTitle = "x".repeat(205);
+    rows[0].content = `  ${longTitle}  \nContexto de la idea`;
+    renderList();
+    await screen.findAllByRole("button", { name: "Convertir en tarea" });
+
+    await user.click(screen.getAllByRole("button", { name: "Convertir en tarea" })[0]);
+
+    expect(screen.getByLabelText("Título")).toHaveValue("x".repeat(200));
+    expect(screen.getByLabelText("Título")).toHaveFocus();
+    expect(screen.getByLabelText("Descripción")).toHaveValue(rows[0].content);
+    expect(screen.getByLabelText("Prioridad")).toHaveValue("medium");
+    expect(screen.getByLabelText("Columna inicial")).toHaveValue("todo");
+    expect(screen.getByRole("button", { name: "Crear tarea" })).toBeInTheDocument();
+  });
+
+  it("usa descripción vacía para una idea de una línea y permite cancelar con botón o Escape", async () => {
+    const user = userEvent.setup();
+    renderList();
+    await screen.findByText("Idea 0");
+    await user.click(screen.getAllByRole("button", { name: "Convertir en tarea" })[0]);
+    expect(screen.getByLabelText("Título")).toHaveValue("Idea 0");
+    expect(screen.getByLabelText("Descripción")).toHaveValue("");
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(mocks.createTask).not.toHaveBeenCalled();
+
+    await user.click(screen.getAllByRole("button", { name: "Convertir en tarea" })[0]);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("button", { name: "Crear tarea" })).not.toBeInTheDocument();
+    expect(mocks.createTask).not.toHaveBeenCalled();
+  });
+
+  it("convierte una vez, mantiene el conteo de ideas y refleja el vínculo en Bandeja y Tareas", async () => {
+    const user = userEvent.setup();
+    let finish!: (task: Task) => void;
+    mocks.createTask.mockImplementationOnce(() => new Promise<Task>(resolve => { finish = resolve; }));
+    const { client } = renderList();
+    await screen.findByText("Mostrando 20 de 45");
+    expect(client.getQueryData(["inbox-count", workspaceId])).toBe(45);
+    await user.click(screen.getAllByRole("button", { name: "Convertir en tarea" })[0]);
+    const createButton = screen.getByRole("button", { name: "Crear tarea" });
+    fireEvent.click(createButton);
+    fireEvent.click(createButton);
+    await waitFor(() => expect(mocks.createTask).toHaveBeenCalledTimes(1));
+    expect(mocks.createTask).toHaveBeenCalledWith(expect.objectContaining({
+      title: "Idea 0",
+      description: null,
+      priority: "medium",
+      status: "todo",
+      sourceInboxItemId: rows[0].id,
+    }));
+
+    const linkedTask: Task = {
+      id: "created-task",
+      workspace_id: workspaceId,
+      title: "Idea 0",
+      description: null,
+      status: "todo",
+      priority: "medium",
+      due_date: null,
+      completed_at: null,
+      position: 1024,
+      source_inbox_item_id: rows[0].id,
+      created_at: "2026-11-22T12:00:00Z",
+      updated_at: "2026-11-22T12:00:00Z",
+    };
+    mocks.listTasks.mockResolvedValue([linkedTask]);
+    await act(async () => finish(linkedTask));
+
+    expect(await screen.findByText("Convertida · Pendientes")).toBeInTheDocument();
+    expect(within(screen.getByText("Idea 0").closest("li")!).queryByRole("button", { name: "Convertir en tarea" })).not.toBeInTheDocument();
+    expect(screen.getByText("Mostrando 20 de 45")).toBeInTheDocument();
+    expect(client.getQueryData(["inbox-count", workspaceId])).toBe(45);
+    await user.click(screen.getByRole("link", { name: "Ver en Tareas" }));
+    expect(await screen.findByRole("heading", { name: "Idea 0" })).toBeInTheDocument();
+    expect(client.getQueryData<Task[]>(["tasks", workspaceId])).toEqual([linkedTask]);
+  });
+
+  it("actualiza la columna derivada de caché y conserva la tarea al borrar la idea", async () => {
+    const user = userEvent.setup();
+    const linkedTask: Task = {
+      id: "linked-task", workspace_id: workspaceId, title: "Idea 0", description: null, status: "todo", priority: "medium",
+      due_date: null, completed_at: null, position: 1024, source_inbox_item_id: rows[0].id,
+      created_at: "2026-11-22T12:00:00Z", updated_at: "2026-11-22T12:00:00Z",
+    };
+    mocks.listTasks.mockResolvedValue([linkedTask]);
+    const { client } = renderList();
+    expect(await screen.findByText("Convertida · Pendientes")).toBeInTheDocument();
+    expect(within(screen.getByText("Idea 0").closest("li")!).queryByRole("button", { name: "Convertir en tarea" })).not.toBeInTheDocument();
+
+    client.setQueryData<Task[]>(["tasks", workspaceId], [{ ...linkedTask, status: "in_progress" }]);
+    expect(await screen.findByText("Convertida · En proceso")).toBeInTheDocument();
+    await user.click(screen.getAllByRole("button", { name: "Eliminar idea" })[0]);
+    expect(screen.getByText("La tarea creada se conservará.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Eliminar" }));
+    await waitFor(() => expect(mocks.remove).toHaveBeenCalledWith(rows[0].id));
+    expect(client.getQueryData<Task[]>(["tasks", workspaceId])).toEqual([{ ...linkedTask, status: "in_progress" }]);
+  });
+
+  it("mantiene abierta la conversión y conserva el texto al fallar el servicio", async () => {
+    const user = userEvent.setup();
+    const duplicate = new AppError("task_already_exists", "Esta idea ya se convirtió en tarea.");
+    mocks.createTask.mockRejectedValueOnce(duplicate);
+    renderList();
+    await screen.findByText("Idea 0");
+    await user.click(screen.getAllByRole("button", { name: "Convertir en tarea" })[0]);
+    const title = screen.getByLabelText("Título");
+    await user.clear(title);
+    await user.type(title, "Tarea editada");
+    await user.click(screen.getByRole("button", { name: "Crear tarea" }));
+
+    expect(await screen.findByText("Esta idea ya se convirtió en tarea.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Título")).toHaveValue("Tarea editada");
+    expect(screen.getByRole("button", { name: "Crear tarea" })).toBeInTheDocument();
+  });
+
+  it("sigue permitiendo editar ideas cuando la consulta de tareas falla o está cargando", async () => {
+    const user = userEvent.setup();
+    mocks.listTasks.mockRejectedValueOnce(new Error("fallo de tareas"));
+    renderList();
+    await screen.findByText("Idea 0");
+    await user.click(screen.getAllByRole("button", { name: "Editar idea" })[0]);
+    expect(screen.getByRole("textbox", { name: "Editar idea" })).toBeInTheDocument();
+    expect(screen.queryByText("Convertida · Pendientes")).not.toBeInTheDocument();
+  });
+
+  it("no espera a la consulta de tareas para mostrar y editar la Bandeja", async () => {
+    const user = userEvent.setup();
+    let finish!: (tasks: Task[]) => void;
+    mocks.listTasks.mockImplementationOnce(() => new Promise<Task[]>(resolve => { finish = resolve; }));
+    renderList();
+    await screen.findByText("Idea 0");
+    await user.click(screen.getAllByRole("button", { name: "Editar idea" })[0]);
+    expect(screen.getByRole("textbox", { name: "Editar idea" })).toBeInTheDocument();
+    expect(screen.queryByText(/Convertida/)).not.toBeInTheDocument();
+    await act(async () => finish([]));
   });
 });

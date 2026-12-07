@@ -80,7 +80,7 @@
 
 ## ADR-014 — Conversión de idea a tarea conserva la entrada de Bandeja
 
-**Estado:** Aprobada, aún no implementada.
+**Estado:** Aprobada; implementada en F3-T4.
 **Contexto:** Una idea de la Bandeja puede convertirse en una tarea y debe conservar su origen sin crear duplicados.
 **Decisión:** Mantener la entrada en Bandeja y marcarla como convertida. La unicidad de `tasks.source_inbox_item_id` deriva que una entrada solo origine una tarea.
 **Consecuencia:** La idea conserva su historial y no se crean tareas duplicadas para la misma entrada.
@@ -132,3 +132,17 @@ La política de lectura de `inbox_items` se revisará si se habilitan espacios c
 El borrado es optimista: se retira la fila y se ajusta el conteo antes de recibir respuesta; si falla, se revierte y el error se comunica a nivel de lista. El componente `Button` comparte un indicador de foco visible para navegación por teclado.
 
 **Consecuencia:** El cursor evita paginación por desplazamiento y la invalidación de consultas mantiene la vista sincronizada. Las cifras aún no implican comprobación en Supabase remoto ni en cuentas reales.
+
+## ADR-021 — Conversión explícita de ideas de Bandeja a tareas
+
+**Estado:** Aprobada e implementada localmente en F3-T4; no requiere cambios de base de datos.
+
+**Contexto:** Una idea puede convertirse en tarea sin desaparecer de la Bandeja. La relación está representada por `tasks.source_inbox_item_id` y un índice único parcial limita a una tarea por idea.
+
+**Decisión:** La conversión se inicia explícitamente desde cada idea. La idea permanece en Bandeja; la insignia «Convertida» se deriva de la caché de `useTasks(workspaceId)`, clave `['tasks', workspaceId]`, agrupada por `source_inbox_item_id`. La consulta de tareas no bloquea la Bandeja: mientras carga o si falla, la lista sigue disponible y omite las marcas. La protección contra duplicados es el índice único `tasks_source_inbox_item_unique_idx`; un conflicto `23505` se comunica como «Esta idea ya se convirtió en tarea.» y la mutación invalida/refresca la caché.
+
+La consulta comparte el límite de 500 tareas de `/tareas`. Una tarea vinculada que quede fuera de esas primeras 500 puede no marcarse en Bandeja; si se intenta convertir de nuevo, el índice único sigue rechazándolo, pero la tarea puede no aparecer hasta que la consulta la incluya. Este es un límite conocido del listado, no una garantía de estado completo.
+
+Al borrar la tarea, la idea permanece y deja de aparecer como convertida; puede volver a convertirse. Al borrar la idea, la tarea permanece: la FK existente usa `ON DELETE SET NULL`, así que desaparece el vínculo y la insignia «Desde la Bandeja». El borrado de una idea convertida informa que la tarea se conserva. Editar el contenido de una idea convertida no modifica su tarea.
+
+**Consecuencia:** Bandeja y Tareas muestran el estado derivado de datos compartidos en caché; un cambio de columna se refleja en la insignia sin guardar estado duplicado. La bandeja conserva su conteo independiente de ideas. No se convierte nada automáticamente ni en lote.

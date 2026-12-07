@@ -6,12 +6,17 @@ import { useDeleteInboxItem } from "@/features/inbox/hooks/useDeleteInboxItem";
 import { useUpdateInboxItem } from "@/features/inbox/hooks/useUpdateInboxItem";
 import { useInboxCount } from "@/features/inbox/hooks/useInboxCount";
 import { mapSupabaseError } from "@/lib/errors/mapSupabaseError";
+import { useTasks } from "@/features/tasks/hooks/useTasks";
+import { useCreateTask } from "@/features/tasks/hooks/useCreateTask";
+import { linkedTasksByIdea } from "@/features/tasks/lib/linkedTasksByIdea";
 
 export function InboxList({ workspaceId, timezone }: { workspaceId: string; timezone: string }) {
   const query = useInboxItems(workspaceId);
   const count = useInboxCount(workspaceId);
   const remove = useDeleteInboxItem(workspaceId);
   const update = useUpdateInboxItem(workspaceId);
+  const tasks = useTasks(workspaceId);
+  const createTask = useCreateTask(workspaceId);
 
   if (query.isPending) return <Spinner label="Cargando tu bandeja" />;
   if (query.isError && !query.data) {
@@ -28,6 +33,7 @@ export function InboxList({ workspaceId, timezone }: { workspaceId: string; time
   if (!items.length) return <EmptyState icon={Inbox} title="Tu bandeja está vacía" description="Captura aquí ideas y pendientes para revisarlos después." />;
 
   const total = count.data === undefined ? undefined : Math.max(items.length, count.data);
+  const linkedTasks = linkedTasksByIdea(tasks.data ?? []);
   return (
     <section className="grid gap-3">
       {remove.isError && (
@@ -45,6 +51,9 @@ export function InboxList({ workspaceId, timezone }: { workspaceId: string; time
             key={item.id}
             item={item}
             timezone={timezone}
+            workspaceId={workspaceId}
+            linkedTask={linkedTasks.get(item.id)}
+            onConvert={values => createTask.mutateAsync({ ...values, sourceInboxItemId: item.id })}
             onDelete={() => remove.mutateAsync(item.id)}
             onUpdate={(content) => update.mutateAsync({ id: item.id, content })}
           />

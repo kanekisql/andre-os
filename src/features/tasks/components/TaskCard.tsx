@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui";
 import { TASK_PRIORITY_LABELS, TASK_STATUSES, TASK_STATUS_LABELS } from "@/features/tasks/constants";
@@ -75,7 +76,7 @@ export function TaskCard({ task, timezone, onEdit, onDelete, onMove }: TaskCardP
 
         {task.description && <p className="mt-2 line-clamp-2 break-words whitespace-pre-wrap text-sm text-muted">{task.description}</p>}
 
-        {/* Fase 3 (T4/T5): aquí se enlazará la idea de origen y el drag and drop. */}
+        {/* Fase 3 (T5): aquí se enlazará el drag and drop. */}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${priorityStyles[task.priority]}`}>
             {TASK_PRIORITY_LABELS[task.priority]}
@@ -87,6 +88,11 @@ export function TaskCard({ task, timezone, onEdit, onDelete, onMove }: TaskCardP
             </span>
           )}
           {completedTitle && <time className="text-xs text-muted" dateTime={task.completed_at ?? undefined} title={completedTitle}>Completada</time>}
+          {task.source_inbox_item_id && (
+            <Link className="rounded-full border border-line bg-surface-2 px-2.5 py-0.5 text-xs text-muted hover:text-ink" to="/bandeja">
+              Desde la Bandeja
+            </Link>
+          )}
         </div>
 
         <div className="mt-3 flex items-center justify-between gap-2">

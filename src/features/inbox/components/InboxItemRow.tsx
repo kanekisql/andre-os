@@ -1,21 +1,30 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ListChecks, Pencil, Trash2 } from "lucide-react";
 import { Button, FormError } from "@/components/ui";
 import type { InboxItem } from "@/features/inbox/types";
 import { updateInboxItemSchema } from "@/features/inbox/schemas/inboxSchemas";
 import { mapSupabaseError } from "@/lib/errors/mapSupabaseError";
 import { formatCaptureDate } from "@/lib/date";
+import { TaskForm } from "@/features/tasks/components/TaskForm";
+import { TASK_STATUS_LABELS } from "@/features/tasks/constants";
+import type { ParsedCreateTaskInput } from "@/features/tasks/schemas/taskSchemas";
+import type { Task } from "@/features/tasks/types";
 
 interface InboxItemRowProps {
   item: InboxItem;
   timezone: string;
   onDelete: () => Promise<void>;
   onUpdate: (content: string) => Promise<unknown>;
+  workspaceId?: string;
+  linkedTask?: Task;
+  onConvert?: (values: ParsedCreateTaskInput) => Promise<unknown>;
 }
 
-export function InboxItemRow({ item, timezone, onDelete, onUpdate }: InboxItemRowProps) {
+export function InboxItemRow({ item, timezone, onDelete, onUpdate, workspaceId, linkedTask, onConvert }: InboxItemRowProps) {
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [converting, setConverting] = useState(false);
   const [content, setContent] = useState(item.content);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -25,6 +34,7 @@ export function InboxItemRow({ item, timezone, onDelete, onUpdate }: InboxItemRo
   const cancel = useRef<HTMLButtonElement>(null);
   const date = formatCaptureDate(item.created_at, timezone);
   const dirty = content.trim() !== item.content;
+  const conversion = conversionValues(item.content);
 
   useEffect(() => {
     if (editing) {
@@ -64,6 +74,13 @@ export function InboxItemRow({ item, timezone, onDelete, onUpdate }: InboxItemRo
     setContent(item.content);
     setError("");
     setEditing(false);
+  }
+
+  async function submitConversion(values: ParsedCreateTaskInput) {
+    if (!onConvert || linkedTask) return;
+    await onConvert(values);
+    setConverting(false);
+    setError("");
   }
 
   function handleKeys(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -139,9 +156,20 @@ export function InboxItemRow({ item, timezone, onDelete, onUpdate }: InboxItemRo
             </>
           )}
         </div>
-        {!editing && (
+        {!editing && !converting && (
           <div className="flex shrink-0 gap-1">
-            {/* Fase 3: aquí irá «Convertir en tarea» (tasks.source_inbox_item_id) */}
+            {workspaceId && onConvert && !linkedTask && (
+              <Button
+                size="md"
+                variant="ghost"
+                className="h-9 w-9 px-0"
+                disabled={busy}
+                aria-label="Convertir en tarea"
+                onClick={() => { setError(""); setConverting(true); }}
+              >
+                <ListChecks size={16} aria-hidden="true" />
+              </Button>
+            )}
             <Button
               size="md"
               variant="ghost"
@@ -165,6 +193,28 @@ export function InboxItemRow({ item, timezone, onDelete, onUpdate }: InboxItemRo
           </div>
         )}
       </div>
+      {linkedTask && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+          <span className="rounded-full border border-line bg-surface-2 px-2.5 py-1 text-muted">
+            Convertida · {TASK_STATUS_LABELS[linkedTask.status]}
+          </span>
+          <Link className="text-brand underline-offset-2 hover:underline" to="/tareas">Ver en Tareas</Link>
+        </div>
+      )}
+      {converting && workspaceId && onConvert && !linkedTask && (
+        <div className="mt-3 rounded-lg border border-line bg-surface-2 p-3" aria-label="Crear tarea desde idea">
+          <TaskForm
+            mode="create"
+            workspaceId={workspaceId}
+            idPrefix={`convert-${item.id}`}
+            initialValues={conversion}
+            initialStatus="todo"
+            submitLabel="Crear tarea"
+            onSave={submitConversion}
+            onCancel={() => { setConverting(false); setError(""); }}
+          />
+        </div>
+      )}
       {confirming && (
         <div
           className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-2 p-3"
@@ -175,7 +225,10 @@ export function InboxItemRow({ item, timezone, onDelete, onUpdate }: InboxItemRo
             }
           }}
         >
-          <span className="text-sm text-ink">¿Eliminar esta idea?</span>
+          <div>
+            <span className="text-sm text-ink">¿Eliminar esta idea?</span>
+            {linkedTask && <p className="mt-1 text-xs text-muted">La tarea creada se conservará.</p>}
+          </div>
           <div className="flex gap-2">
             <button
               ref={cancel}
@@ -197,4 +250,10 @@ export function InboxItemRow({ item, timezone, onDelete, onUpdate }: InboxItemRo
       )}
     </li>
   );
+}
+
+function conversionValues(content: string): { title: string; description: string } {
+  const firstLine = content.split(/\r?\n/).find(line => line.trim().length > 0)?.trim() ?? "";
+  const title = firstLine.slice(0, 200);
+  return { title, description: content.length > title.length ? content : "" };
 }
