@@ -42,9 +42,9 @@ export const primaryNav: NavItem[] = [
     path: "/tareas",
     label: "Tareas",
     icon: ListTodo,
-    phase: 5,
-    description: "Tablero Kanban con cuatro columnas y arrastrar y soltar.",
-    planned: ["Por hacer, En proceso, En espera, Completado", "Filtros, búsqueda y orden", "Prioridad y fecha límite"],
+    phase: 3,
+    description: "Organiza tu trabajo en un tablero de tareas.",
+    planned: [],
   },
   {
     path: "/calendario",

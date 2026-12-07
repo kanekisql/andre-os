@@ -14,7 +14,9 @@
 
 ## Estado de implementación
 
-- F3-T1 (2026-12-06): ajuste local `created_by → public.profiles(id) ON DELETE CASCADE`, alineado con `inbox_items`; migración sigue preparada y **no aplicada** (commit `7f64ad4`). F3-T2: capa de datos local de tareas sin UI, schemas, posiciones, servicio y hooks optimistas (commit pendiente de F3-T2). Verificación: typecheck correcto; Vitest 22 archivos/125 pruebas correctos; lint 0 errores y 9 avisos preexistentes de Auth; build correcto con 2 avisos Rollup en anotaciones de Zod; `git diff --check` y revisión UTF-8/mojibake correctos.
+- F3-T3 (2026-12-06): tablero Kanban de tres columnas sin drag and drop ni conversión desde Bandeja; fechas por timezone, crear/editar/mover/eliminar y pruebas accesibles implementadas. Commit `139da53` añade fechas y atraso; el commit de UI contiene tablero, ruta y pruebas. Verificación: typecheck correcto; Vitest 28 archivos/157 pruebas correctos; lint 0 errores y exactamente 9 avisos preexistentes de Auth; build correcto (2417 módulos, 2 avisos Rollup en anotaciones de Zod); `git diff --check` y revisión UTF-8/mojibake correctos.
+
+- F3-T1 (2026-12-06): ajuste local `created_by → public.profiles(id) ON DELETE CASCADE`, alineado con `inbox_items`; migración sigue preparada y **no aplicada** (commit `7f64ad4`). F3-T2: capa de datos local de tareas sin UI, schemas, posiciones, servicio y hooks optimistas (commit `8536240`). Verificación: typecheck correcto; Vitest 22 archivos/125 pruebas correctos; lint 0 errores y 9 avisos preexistentes de Auth; build correcto con 2 avisos Rollup en anotaciones de Zod; `git diff --check` y revisión UTF-8/mojibake correctos.
 
 - Autenticación y Bandeja usan Supabase. Los datos de Bandeja y perfil se consultan con la sesión del usuario.
 - Prioridades, progreso semanal, nivel, objetivos, hábitos y logros siguen siendo vistas previas sin datos.
