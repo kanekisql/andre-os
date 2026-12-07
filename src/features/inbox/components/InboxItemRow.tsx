@@ -141,6 +141,7 @@ export function InboxItemRow({ item, timezone, onDelete, onUpdate }: InboxItemRo
         </div>
         {!editing && (
           <div className="flex shrink-0 gap-1">
+            {/* Fase 3: aquí irá «Convertir en tarea» (tasks.source_inbox_item_id) */}
             <Button
               size="md"
               variant="ghost"
