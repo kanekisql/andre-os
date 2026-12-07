@@ -14,6 +14,8 @@
 
 ## Estado de implementación
 
+- F3-T1 (2026-12-06): ajuste local `created_by → public.profiles(id) ON DELETE CASCADE`, alineado con `inbox_items`; migración sigue preparada y **no aplicada** (commit `7f64ad4`). F3-T2: capa de datos local de tareas sin UI, schemas, posiciones, servicio y hooks optimistas (commit pendiente de F3-T2). Verificación: typecheck correcto; Vitest 22 archivos/125 pruebas correctos; lint 0 errores y 9 avisos preexistentes de Auth; build correcto con 2 avisos Rollup en anotaciones de Zod; `git diff --check` y revisión UTF-8/mojibake correctos.
+
 - Autenticación y Bandeja usan Supabase. Los datos de Bandeja y perfil se consultan con la sesión del usuario.
 - Prioridades, progreso semanal, nivel, objetivos, hábitos y logros siguen siendo vistas previas sin datos.
 - Las migraciones 0001 y 0002 están en el repositorio. Según el propietario, ambas se aplicaron en Supabase, RLS está activo y las 27 comprobaciones de aislamiento pasaron. La migración 0003 es opcional y quedó diferida.
