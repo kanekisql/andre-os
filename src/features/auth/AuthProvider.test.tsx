@@ -5,6 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Session } from "@supabase/supabase-js";
 import { AuthContext, AuthProvider } from "@/features/auth/AuthProvider";
 import { queryClient } from "@/lib/query/queryClient";
+import { useQuery } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { inboxService } from "@/features/inbox/services/inboxService";
 
 const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
@@ -13,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   signUp: vi.fn(),
   signOut: vi.fn(),
   authCallback: undefined as ((event: string, session: Session | null) => void) | undefined,
+  countInboxItems: vi.fn(async ({ workspaceId }: { workspaceId: string }) => workspaceId === "workspace-a" ? 3 : 5),
 }));
 
 vi.mock("@/lib/supabase", () => ({
@@ -21,6 +25,10 @@ vi.mock("@/lib/supabase", () => ({
 
 vi.mock("@/features/auth/services/authService", () => ({
   authService: { signIn: mocks.signIn, signUp: mocks.signUp, signOut: mocks.signOut },
+}));
+
+vi.mock("@/features/inbox/services/inboxService", () => ({
+  inboxService: { countInboxItems: (input: { workspaceId: string }) => mocks.countInboxItems(input) },
 }));
 
 function session(userId: string) {
@@ -60,6 +68,17 @@ function renderProvider() {
       </AuthProvider>
     </MemoryRouter>,
   );
+}
+
+function InboxCountHarness() {
+  const auth = useContext(AuthContext)!;
+  const workspaceId = auth.user?.id === "usuario-a" ? "workspace-a" : "workspace-b";
+  const count = useQuery({
+    queryKey: ["inbox-count", workspaceId],
+    queryFn: () => inboxService.countInboxItems({ workspaceId }),
+    enabled: auth.status === "authenticated",
+  });
+  return <span data-testid="inbox-count">{count.data ?? "cargando"}</span>;
 }
 
 function emit(event: string, nextSession: Session | null) {
@@ -110,6 +129,23 @@ describe("AuthProvider", () => {
     emit("SIGNED_IN", session("usuario-b"));
 
     expect(queryClient.getQueryData(["privado"])).toBeUndefined();
+  });
+
+  it("vuelve a pedir el conteo al servicio al abrir una sesión distinta", async () => {
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={queryClient}><AuthProvider><InboxCountHarness /></AuthProvider></QueryClientProvider>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(screen.getByTestId("inbox-count")).toHaveTextContent("3"));
+    expect(mocks.countInboxItems).toHaveBeenCalledWith({ workspaceId: "workspace-a" });
+
+    emit("SIGNED_OUT", null);
+    emit("SIGNED_IN", session("usuario-b"));
+
+    await waitFor(() => expect(screen.getByTestId("inbox-count")).toHaveTextContent("5"));
+    expect(mocks.countInboxItems).toHaveBeenCalledWith({ workspaceId: "workspace-b" });
+    expect(mocks.countInboxItems).toHaveBeenCalledTimes(2);
   });
 
   it("si signOut falla, conserva la sesión y no navega al login", async () => {

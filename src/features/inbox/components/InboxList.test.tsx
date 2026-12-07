@@ -19,7 +19,8 @@ function renderList() {
 function cursorPage({ cursor, limit = 20 }: { cursor?: { createdAt: string; id: string }; limit?: number }) {
   const available = rows.filter((row) => !hidden.has(row.id));
   let start = 0;
-  if (cursor) start = available.findIndex((row) => row.id === cursor.id) + 1;
+  if (cursor) start = available.findIndex((row) => row.created_at < cursor.createdAt || (row.created_at === cursor.createdAt && row.id < cursor.id));
+  if (cursor && start < 0) start = available.length;
   const items = available.slice(start, start + limit);
   return { items, nextCursor: start + limit < available.length ? { createdAt: items.at(-1)!.created_at, id: items.at(-1)!.id } : null };
 }
@@ -109,6 +110,22 @@ describe("InboxList", () => {
     await user.click(screen.getByRole("button", { name: "Eliminar" }));
     expect(await screen.findByText("Ocurrió un error. Inténtalo de nuevo.")).toBeInTheDocument();
     expect(await screen.findByText("Idea 1")).toBeInTheDocument();
+  });
+
+  it("borra en la primera página y carga más sin duplicar ni saltar ideas", async () => {
+    const user = userEvent.setup();
+    renderList();
+    await screen.findByText("Idea 0");
+    await user.click(screen.getAllByRole("button", { name: "Eliminar idea" })[0]);
+    await user.click(screen.getByRole("button", { name: "Eliminar" }));
+    await waitFor(() => expect(screen.queryByText("Idea 0")).not.toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Cargar más" }));
+    await screen.findByText("Mostrando 40 de 44");
+    const shown = screen.getAllByRole("listitem").map((row) => row.textContent);
+    expect(shown).toHaveLength(40);
+    expect(new Set(shown).size).toBe(40);
+    expect(screen.getByText("Idea 20")).toBeInTheDocument();
+    expect(screen.queryByText("Idea 41")).not.toBeInTheDocument();
   });
 
   it("persiste una edición en la lista", async () => {
