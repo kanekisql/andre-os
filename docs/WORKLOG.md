@@ -18,6 +18,10 @@
 
 - F3-T4 (2026-12-07): conversión explícita de idea a tarea con vínculo `source_inbox_item_id`; la idea permanece en Bandeja y su insignia deriva de la caché compartida de tareas. Incluye prevención de duplicados por índice único existente, formulario inline reutilizado, enlace de vuelta a Bandeja y ADR-021. El listado compartido conserva el límite conocido de 500 tareas. Commits `70a3cbf` y el commit de conversión. Verificación local: typecheck correcto; Vitest 29 archivos/167 pruebas correctos; lint 0 errores y exactamente 9 avisos de Auth; build correcto (2418 módulos, 2 avisos Rollup en anotaciones de Zod); `git diff --check` y revisión UTF-8/mojibake correctos. Sin comprobaciones contra Supabase remoto.
 
+- F3-T4 fix (2026-12-07): commit `d62b125` mantiene montado el formulario durante la creación optimista; un rechazo conserva los valores editados y el error en el panel. La prueba usa QueryClient real y una promesa controlada.
+
+- F3-T5 (2026-12-07): planificador puro de posiciones fraccionales, rebalanceo, arrastre HTML5 nativo con persistencia secuencial por `moveTask`, alternativa de selector para teclado/táctil, marcas de inserción y anuncios accesibles. ADR-022 documenta las limitaciones. Verificación local: typecheck correcto; Vitest 30 archivos/185 pruebas correctos; lint 0 errores y exactamente 9 avisos de Auth; build correcto (2419 módulos, 2 avisos Rollup en anotaciones de Zod); `git diff --check` y revisión UTF-8/mojibake correctos. Sin comprobaciones contra Supabase remoto.
+
 - F3-T1 (2026-12-06): ajuste local `created_by → public.profiles(id) ON DELETE CASCADE`, alineado con `inbox_items`; migración sigue preparada y **no aplicada** (commit `7f64ad4`). F3-T2: capa de datos local de tareas sin UI, schemas, posiciones, servicio y hooks optimistas (commit `8536240`). Verificación: typecheck correcto; Vitest 22 archivos/125 pruebas correctos; lint 0 errores y 9 avisos preexistentes de Auth; build correcto con 2 avisos Rollup en anotaciones de Zod; `git diff --check` y revisión UTF-8/mojibake correctos.
 
 - Autenticación y Bandeja usan Supabase. Los datos de Bandeja y perfil se consultan con la sesión del usuario.

@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
 import { Link } from "react-router-dom";
 import { Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui";
 import { TASK_PRIORITY_LABELS, TASK_STATUSES, TASK_STATUS_LABELS } from "@/features/tasks/constants";
 import { formatDueDate, getTodayISO } from "@/lib/date";
 import { isTaskOverdue } from "@/features/tasks/lib/taskDates";
+import { TASK_DRAG_DATA_TYPE } from "@/features/tasks/lib/taskDrop";
 import type { Task, TaskStatus } from "@/features/tasks/types";
 
 interface TaskCardProps {
@@ -13,6 +14,10 @@ interface TaskCardProps {
   onEdit: () => void;
   onDelete: () => Promise<void>;
   onMove: (status: TaskStatus) => void;
+  isEditing?: boolean;
+  isMoving?: boolean;
+  onDragStartTask?: (taskId: string) => void;
+  onDragEndTask?: () => void;
 }
 
 const priorityStyles = {
@@ -21,9 +26,20 @@ const priorityStyles = {
   high: "border-danger/30 bg-danger/10 text-danger",
 } as const;
 
-export function TaskCard({ task, timezone, onEdit, onDelete, onMove }: TaskCardProps) {
+export function TaskCard({
+  task,
+  timezone,
+  onEdit,
+  onDelete,
+  onMove,
+  isEditing = false,
+  isMoving = false,
+  onDragStartTask,
+  onDragEndTask,
+}: TaskCardProps) {
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const deleteInFlight = useRef(false);
   const today = getTodayISO(timezone);
@@ -53,12 +69,36 @@ export function TaskCard({ task, timezone, onEdit, onDelete, onMove }: TaskCardP
     if (status) onMove(status);
   }
 
+  function startDrag(event: DragEvent<HTMLLIElement>) {
+    if (isEditing || confirming || isMoving) {
+      event.preventDefault();
+      return;
+    }
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", task.id);
+    event.dataTransfer.setData(TASK_DRAG_DATA_TYPE, task.id);
+    setDragging(true);
+    onDragStartTask?.(task.id);
+  }
+
+  function endDrag() {
+    setDragging(false);
+    onDragEndTask?.();
+  }
+
   const completedTitle = task.completed_at
     ? `Completada: ${new Intl.DateTimeFormat("es-PE", { dateStyle: "full", timeZone: timezone }).format(new Date(task.completed_at))}`
     : undefined;
 
   return (
-    <li className="rounded-xl border border-line bg-surface p-3 transition-colors hover:border-brand/40 focus-within:border-brand/50 sm:p-4">
+    <li
+      data-task-card="true"
+      data-task-id={task.id}
+      draggable={!isEditing && !confirming && !isMoving}
+      onDragStart={startDrag}
+      onDragEnd={endDrag}
+      className={`rounded-xl border border-line bg-surface p-3 transition-colors hover:border-brand/40 focus-within:border-brand/50 sm:p-4 ${dragging || isMoving ? "opacity-60" : ""}`}
+    >
       <article aria-label={task.title}>
         <div className="flex items-start gap-2">
           <h3 className={`min-w-0 flex-1 break-words text-sm font-medium ${task.status === "done" ? "text-muted line-through decoration-ink/30" : "text-ink"}`} title={completedTitle}>
@@ -76,7 +116,6 @@ export function TaskCard({ task, timezone, onEdit, onDelete, onMove }: TaskCardP
 
         {task.description && <p className="mt-2 line-clamp-2 break-words whitespace-pre-wrap text-sm text-muted">{task.description}</p>}
 
-        {/* Fase 3 (T5): aquí se enlazará el drag and drop. */}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${priorityStyles[task.priority]}`}>
             {TASK_PRIORITY_LABELS[task.priority]}
@@ -100,6 +139,7 @@ export function TaskCard({ task, timezone, onEdit, onDelete, onMove }: TaskCardP
           <select
             id={`move-task-${task.id}`}
             value=""
+            disabled={isMoving}
             onChange={event => handleMove(event.target.value)}
             className="h-9 min-w-0 rounded-lg border border-line bg-canvas px-2 text-xs text-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
           >

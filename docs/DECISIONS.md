@@ -146,3 +146,17 @@ La consulta comparte el límite de 500 tareas de `/tareas`. Una tarea vinculada 
 Al borrar la tarea, la idea permanece y deja de aparecer como convertida; puede volver a convertirse. Al borrar la idea, la tarea permanece: la FK existente usa `ON DELETE SET NULL`, así que desaparece el vínculo y la insignia «Desde la Bandeja». El borrado de una idea convertida informa que la tarea se conserva. Editar el contenido de una idea convertida no modifica su tarea.
 
 **Consecuencia:** Bandeja y Tareas muestran el estado derivado de datos compartidos en caché; un cambio de columna se refleja en la insignia sin guardar estado duplicado. La bandeja conserva su conteo independiente de ideas. No se convierte nada automáticamente ni en lote.
+
+## ADR-022 — Arrastrar y soltar nativo para el tablero Kanban
+
+**Estado:** Aprobada e implementada localmente en F3-T5.
+
+**Contexto:** Las tarjetas necesitan ordenarse dentro de una columna y moverse entre columnas con persistencia, sin añadir dependencias ni perder una alternativa accesible para pantallas táctiles.
+
+**Decisión:** Usar la API HTML5 Drag and Drop del navegador, sin librería adicional. El selector «Mover tarea a» permanece como alternativa de teclado y táctil, y usa la misma planificación que el arrastre. Las posiciones son fraccionales usando los vecinos; cuando la separación queda por debajo de `1e-6`, se rebalancea la columna destino. Cada cambio planificado se persiste mediante `useMoveTask`/`moveTask`, en secuencia, con actualización optimista y rollback del movimiento que falla.
+
+El tablero anuncia éxitos y errores mediante una región `aria-live`. Solo se aceptan arrastres que incluyan el tipo de dato propio de una tarea. El estado completado sigue delegando en `useMoveTask` el ajuste local de `completed_at` y en el trigger existente el valor persistido.
+
+**Limitaciones:** HTML5 Drag and Drop no es una interacción táctil fiable; en esas pantallas se usa el selector. En un rebalanceo con varias escrituras secuenciales, una falla posterior revierte esa mutación, mientras que escrituras anteriores ya confirmadas se conservan. El listado continúa limitado a 500 tareas. No se amplía el esquema ni se cambia la base de datos.
+
+**Consecuencia:** No se agrega dependencia ni se cambia el contrato de persistencia de tareas; las operaciones siguen pasando por los hooks y servicios existentes.

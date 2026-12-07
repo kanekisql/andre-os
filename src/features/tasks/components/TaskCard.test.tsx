@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { TaskCard } from "@/features/tasks/components/TaskCard";
+import { TASK_DRAG_DATA_TYPE } from "@/features/tasks/lib/taskDrop";
 import type { Task } from "@/features/tasks/types";
 
 const task: Task = {
@@ -10,13 +11,32 @@ const task: Task = {
   due_date: null, completed_at: null, position: 1024, source_inbox_item_id: null,
   created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
 };
-const renderCard = (overrides: Partial<Task> = {}, options: { onDelete?: () => Promise<void>; onMove?: (status: Task["status"]) => void } = {}) => {
+const renderCard = (overrides: Partial<Task> = {}, options: {
+  onDelete?: () => Promise<void>;
+  onMove?: (status: Task["status"]) => void;
+  isEditing?: boolean;
+  isMoving?: boolean;
+  onDragStartTask?: (taskId: string) => void;
+  onDragEndTask?: () => void;
+} = {}) => {
   const onDelete = options.onDelete ?? vi.fn(async () => undefined);
   const onMove = options.onMove ?? vi.fn();
   const onEdit = vi.fn();
-  const view = render(<MemoryRouter><TaskCard task={{ ...task, ...overrides }} timezone="UTC" onEdit={onEdit} onDelete={onDelete} onMove={onMove} /></MemoryRouter>);
-  return { ...view, onDelete, onMove, onEdit };
+  const onDragStartTask = options.onDragStartTask ?? vi.fn();
+  const onDragEndTask = options.onDragEndTask ?? vi.fn();
+  const view = render(<MemoryRouter><TaskCard task={{ ...task, ...overrides }} timezone="UTC" onEdit={onEdit} onDelete={onDelete} onMove={onMove} isEditing={options.isEditing} isMoving={options.isMoving} onDragStartTask={onDragStartTask} onDragEndTask={onDragEndTask} /></MemoryRouter>);
+  return { ...view, onDelete, onMove, onEdit, onDragStartTask, onDragEndTask };
 };
+
+function makeDataTransfer() {
+  const values = new Map<string, string>();
+  return {
+    values,
+    effectAllowed: "all",
+    setData(type: string, value: string) { values.set(type, value); },
+    getData(type: string) { return values.get(type) ?? ""; },
+  } as unknown as DataTransfer;
+}
 
 describe("tarjeta de tarea", () => {
   it("muestra título, descripción, prioridad con texto y acciones accesibles", () => {
@@ -52,6 +72,42 @@ describe("tarjeta de tarea", () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole("link", { name: "Desde la Bandeja" })).toHaveAttribute("href", "/bandeja");
+  });
+
+  it("guarda ambos tipos de dato al arrastrar, muestra el estado y lo limpia al terminar", () => {
+    const { onDragStartTask, onDragEndTask } = renderCard();
+    const card = screen.getByRole("heading", { name: "Revisar propuesta" }).closest("li")!;
+    const dataTransfer = makeDataTransfer();
+
+    fireEvent.dragStart(card, { dataTransfer });
+
+    expect(dataTransfer.getData("text/plain")).toBe(task.id);
+    expect(dataTransfer.getData(TASK_DRAG_DATA_TYPE)).toBe(task.id);
+    expect(dataTransfer.effectAllowed).toBe("move");
+    expect(card).toHaveClass("opacity-60");
+    expect(onDragStartTask).toHaveBeenCalledWith(task.id);
+
+    fireEvent.dragEnd(card, { dataTransfer });
+    expect(card).not.toHaveClass("opacity-60");
+    expect(onDragEndTask).toHaveBeenCalledTimes(1);
+  });
+
+  it("desactiva el arrastre al editar, confirmar borrado o mover la tarea", async () => {
+    const user = userEvent.setup();
+    const editing = renderCard({}, { isEditing: true });
+    expect(screen.getByRole("heading", { name: "Revisar propuesta" }).closest("li")).toHaveAttribute("draggable", "false");
+    editing.unmount();
+
+    const moving = renderCard({}, { isMoving: true });
+    const movingCard = screen.getByRole("heading", { name: "Revisar propuesta" }).closest("li")!;
+    expect(movingCard).toHaveAttribute("draggable", "false");
+    expect(screen.getByRole("combobox", { name: "Mover tarea a" })).toBeDisabled();
+    moving.unmount();
+
+    renderCard();
+    const card = screen.getByRole("heading", { name: "Revisar propuesta" }).closest("li")!;
+    await user.click(screen.getByRole("button", { name: "Eliminar tarea" }));
+    expect(card).toHaveAttribute("draggable", "false");
   });
 
   it("mueve a otra columna", () => {
