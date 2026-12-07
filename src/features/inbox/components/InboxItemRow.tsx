@@ -77,7 +77,7 @@ export function InboxItemRow({ item, timezone, onDelete, onUpdate, workspaceId, 
   }
 
   async function submitConversion(values: ParsedCreateTaskInput) {
-    if (!onConvert || linkedTask) return;
+    if (!onConvert) return;
     await onConvert(values);
     setConverting(false);
     setError("");
@@ -193,7 +193,7 @@ export function InboxItemRow({ item, timezone, onDelete, onUpdate, workspaceId, 
           </div>
         )}
       </div>
-      {linkedTask && (
+      {linkedTask && !converting && (
         <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
           <span className="rounded-full border border-line bg-surface-2 px-2.5 py-1 text-muted">
             Convertida · {TASK_STATUS_LABELS[linkedTask.status]}
@@ -201,7 +201,7 @@ export function InboxItemRow({ item, timezone, onDelete, onUpdate, workspaceId, 
           <Link className="text-brand underline-offset-2 hover:underline" to="/tareas">Ver en Tareas</Link>
         </div>
       )}
-      {converting && workspaceId && onConvert && !linkedTask && (
+      {converting && workspaceId && onConvert && (
         <div className="mt-3 rounded-lg border border-line bg-surface-2 p-3" aria-label="Crear tarea desde idea">
           <TaskForm
             mode="create"

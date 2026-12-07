@@ -287,21 +287,34 @@ describe("InboxList", () => {
     expect(client.getQueryData<Task[]>(["tasks", workspaceId])).toEqual([{ ...linkedTask, status: "in_progress" }]);
   });
 
-  it("mantiene abierta la conversión y conserva el texto al fallar el servicio", async () => {
+  it("conserva el panel, el texto y el error si el servicio falla tras la actualización optimista", async () => {
     const user = userEvent.setup();
     const duplicate = new AppError("task_already_exists", "Esta idea ya se convirtió en tarea.");
-    mocks.createTask.mockRejectedValueOnce(duplicate);
+    let rejectCreate!: (reason: AppError) => void;
+    mocks.createTask.mockImplementationOnce(() => new Promise<Task>((_resolve, reject) => { rejectCreate = reject; }));
     renderList();
     await screen.findByText("Idea 0");
     await user.click(screen.getAllByRole("button", { name: "Convertir en tarea" })[0]);
     const title = screen.getByLabelText("Título");
+    const description = screen.getByLabelText("Descripción");
     await user.clear(title);
     await user.type(title, "Tarea editada");
+    await user.type(description, "Descripción corregida por el usuario");
     await user.click(screen.getByRole("button", { name: "Crear tarea" }));
+    await waitFor(() => expect(mocks.createTask).toHaveBeenCalledTimes(1));
+
+    expect(screen.getByRole("button", { name: "Guardando…" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Título")).toHaveValue("Tarea editada");
+    expect(screen.getByLabelText("Descripción")).toHaveValue("Descripción corregida por el usuario");
+    expect(screen.queryByText(/Convertida/)).not.toBeInTheDocument();
+
+    await act(async () => rejectCreate(duplicate));
 
     expect(await screen.findByText("Esta idea ya se convirtió en tarea.")).toBeInTheDocument();
     expect(screen.getByLabelText("Título")).toHaveValue("Tarea editada");
+    expect(screen.getByLabelText("Descripción")).toHaveValue("Descripción corregida por el usuario");
     expect(screen.getByRole("button", { name: "Crear tarea" })).toBeInTheDocument();
+    expect(screen.queryByText(/Convertida/)).not.toBeInTheDocument();
   });
 
   it("sigue permitiendo editar ideas cuando la consulta de tareas falla o está cargando", async () => {
