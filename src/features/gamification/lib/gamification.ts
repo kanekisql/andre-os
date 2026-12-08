@@ -7,6 +7,7 @@ import {
 import { addDays, diffInDays, toLocalDate, weekDates, weekStart } from "./localDates";
 
 export interface PriorityRecord {
+  id?: string;
   date: string;
   completedAt: string | null;
 }
@@ -24,9 +25,10 @@ export function groupPrioritiesByDate(records: PriorityRecord[]): Map<string, Pr
   const grouped = new Map<string, PriorityRecord[]>();
   const seen = new Set<string>();
   for (const record of records) {
-    const key = `${record.date}\u0000${record.completedAt ?? ""}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
+    if (record.id !== undefined) {
+      if (seen.has(record.id)) continue;
+      seen.add(record.id);
+    }
     const day = grouped.get(record.date);
     if (day) day.push(record);
     else grouped.set(record.date, [record]);

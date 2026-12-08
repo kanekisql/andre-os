@@ -26,11 +26,20 @@ const recordsBetween = (start: string, count: number): PriorityRecord[] =>
   });
 
 describe("gamification", () => {
-  it("agrupa prioridades por fecha y conserva entradas repetidas", () => {
-    const input = [...recordsFor(["2026-12-07", "2026-12-07"]), ...recordsFor(["2026-12-08"])];
-    const grouped = groupPrioritiesByDate(input);
-    expect(grouped.get("2026-12-07")).toHaveLength(1);
-    expect(grouped.get("2026-12-08")).toHaveLength(1);
+  it("cuenta prioridades distintas sin id aunque compartan fecha y estén incompletas", () => {
+    const priorities = recordsFor(["2026-12-06", "2026-12-06"], false);
+    const summary = getWeekSummary({ weekStartDate: "2026-11-30", today: "2026-12-07", priorities, timeZone: zone });
+    expect(summary.days[6]).toMatchObject({ status: "failed", completed: 0, total: 2 });
+  });
+
+  it("deduplica por id y conserva prioridades con ids distintos aunque coincidan sus campos", () => {
+    const completion = completed("2026-12-06");
+    const repeated = { id: "priority-1", date: "2026-12-06", completedAt: completion };
+    const distinct = { id: "priority-2", date: "2026-12-06", completedAt: completion };
+    const grouped = groupPrioritiesByDate([repeated, repeated, distinct]);
+    expect(grouped.get("2026-12-06")).toHaveLength(2);
+    const summary = getWeekSummary({ weekStartDate: "2026-11-30", today: "2026-12-07", priorities: [repeated, repeated, distinct], timeZone: zone });
+    expect(summary.days[6]).toMatchObject({ status: "success", completed: 2, total: 2 });
   });
 
   it("marca futuro, gris, fallido, éxito y día actual abierto o exitoso", () => {
@@ -124,10 +133,15 @@ describe("gamification", () => {
     expect(getXpFromHistory({ completedTaskCount: 2, priorities: recordsFor(["2026-12-06", "2026-12-07"]), today: "2026-12-07", timeZone: zone })).toBe(80);
   });
 
-  it("es idempotente con entradas desordenadas y duplicadas", () => {
-    const first = recordsFor(["2026-12-05", "2026-12-06", "2026-12-07"]);
-    const shuffled = [first[2], first[0], first[1], ...first];
-    expect(getStreak({ priorities: shuffled, today: "2026-12-07", timeZone: zone })).toEqual({ current: 3, longest: 3 });
-    expect(getXpFromHistory({ completedTaskCount: 0, priorities: shuffled, today: "2026-12-07", timeZone: zone })).toBe(90);
+  it("mantiene racha, nivel y XP idempotentes con entradas desordenadas y duplicadas por id", () => {
+    const first = recordsFor(["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06"])
+      .map((record, index) => ({ ...record, id: `priority-${index}` }));
+    const shuffled = [first[6], first[2], first[0], ...first, first[3], first[1]];
+    expect(getStreak({ priorities: shuffled, today: "2026-12-07", timeZone: zone })).toEqual({ current: 7, longest: 7 });
+    expect(getLevel({ priorities: shuffled, today: "2026-12-07", timeZone: zone })).toEqual(
+      getLevel({ priorities: first, today: "2026-12-07", timeZone: zone }),
+    );
+    expect(getXpFromHistory({ completedTaskCount: 0, priorities: shuffled, today: "2026-12-07", timeZone: zone })).toBe(210);
+    expect(getXpFromHistory({ completedTaskCount: 0, priorities: first, today: "2026-12-07", timeZone: zone })).toBe(210);
   });
 });
