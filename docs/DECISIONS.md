@@ -160,3 +160,13 @@ El tablero anuncia éxitos y errores mediante una región `aria-live`. Solo se a
 **Limitaciones:** HTML5 Drag and Drop no es una interacción táctil fiable; en esas pantallas se usa el selector. En un rebalanceo con varias escrituras secuenciales, una falla posterior revierte esa mutación, mientras que escrituras anteriores ya confirmadas se conservan. El listado continúa limitado a 500 tareas. No se amplía el esquema ni se cambia la base de datos.
 
 **Consecuencia:** No se agrega dependencia ni se cambia el contrato de persistencia de tareas; las operaciones siguen pasando por los hooks y servicios existentes.
+
+## ADR-023 — Permisos de tareas en workspaces compartidos
+
+**Estado:** Aprobada para el modelo de Fase 3; pendiente verificación RLS remota.
+
+**Contexto:** Un workspace puede tener varios miembros y las tareas pertenecen al workspace, pero cada fila conserva un autor.
+
+**Decisión:** Los miembros del workspace pueden leer sus tareas; solo `created_by` puede insertar, actualizar o borrar una tarea. La conversión solo puede enlazar una idea del mismo workspace.
+
+**Consecuencia:** Las vistas de espacios compartidos pueden mostrar tareas que el usuario no puede modificar. La migración fuerza RLS y limita permisos de columna; hay que confirmar políticas y grants con consultas de solo lectura y el guion RLS en una base de prueba antes de habilitar datos reales.

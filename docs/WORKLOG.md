@@ -2,6 +2,14 @@
 
 ## Estado actual
 
+### Cierre de Fase 3 (2026-12-07)
+
+- Fase 3 queda implementada localmente: datos y hooks de tareas, tablero Kanban con fechas y atraso, conversión de ideas con vínculo, y movimiento/reordenamiento persistente. ADR-021 y ADR-022 registran conversión y arrastre; ADR-023 aclara permisos en workspaces compartidos.
+- Commits de Fase 3 (`3204553..HEAD` al cierre): `dfad25e` prepara migración local con RLS; `7f64ad4` alinea `created_by` con profiles; `8536240` añade capa de datos; `139da53` añade fechas límite y atraso; `407522a` añade tablero Kanban; `70a3cbf` añade vínculo entre ideas y tareas; `1677d33` permite conversión; `d62b125` conserva formulario y error al fallar conversión; `063ceaa` añade planificación de movimientos; `0c8ced1` añade arrastre y persistencia; `d8f135c` añade prueba de flujo completo.
+- Última verificación local: `npm.cmd run typecheck` satisfactorio; `npm.cmd test`, 31 archivos y 193 pruebas aprobados; `npm.cmd run lint`, 0 errores y exactamente 9 avisos en Auth; `npx.cmd vite --configLoader runner build --outDir dist-check --emptyOutDir false` satisfactorio, con 2 avisos Rollup en anotaciones `@__PURE__` de Zod; `git diff --check` y UTF-8/mojibake satisfactorios.
+- Pendiente: autorización explícita para aplicar la migración mediante MCP `apply_migration`, revisión de advisors y grants/RLS, generación de tipos, ejecución del guion RLS solo en base de prueba y checklist manual con dos cuentas reales. La migración no se ha aplicado y no se probó Supabase remoto.
+- El detalle de matriz automatizada, checklist, procedimiento y limitaciones está en `docs/QA_FASE3.md`.
+
 - Fase 2 (T1–T4), rama local `feat/fase2-inbox`: T1 quedó en la base `5fbeb0b` (2026-12-04); T2 `f64134d` (2026-12-05); T3 `0deae1b` y T3b `fe24e4e`, `35eea2a` (2026-12-05/06). T3b fue revisado y aprobado. T4 cerró localmente el 2026-12-06 en `8435467` y `46cdced`; documentación en el commit siguiente. No se publicaron commits.
 - Alcance T4: comentario de extensión restaurado; pruebas de sesión y recarga del servicio, caché/listas por workspace, captura → Bandeja → edición → borrado y estabilidad de paginación tras borrar.
 
