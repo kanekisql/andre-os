@@ -2,6 +2,8 @@
 
 ## Inicio de Fase 4
 
+- F4-T3 (2026-12-08): capa local de prioridades diarias, validación Zod, servicio Supabase, hooks optimistas con rollback y reglas puras; invalidación de prioridades al borrar o cambiar el estado de tareas. Reordenamiento secuencial con intento de restauración documentado. Pruebas locales añadidas; migración sin aplicar y sin llamadas remotas.
+
 - F4-T1: se inicia la capa pura de reglas de gamificación (fechas locales, estado diario, racha, nivel y XP), con ADR-024. Sin UI, persistencia ni conexión remota; `daily_priorities` queda para F4-T2 y `xp_events` para Fase 7.
 - F4-T2: migración local preparada para `daily_priorities`, con RLS personal, trigger de integridad con tasks, tipos manuales, guion RLS manual y ADR-025. No aplicada; requiere autorización y aplicar tasks primero.
 

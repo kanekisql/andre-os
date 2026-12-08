@@ -92,4 +92,18 @@ describe("mutaciones optimistas de tareas", () => {
     await act(async () => { await request; });
     await waitFor(() => expect(client.getQueryData<Task[]>(key)?.[0].completed_at).toBeNull());
   });
+
+  it("invalida prioridades al completar una tarea y al eliminarla", async () => {
+    const doneTask = { ...row, status: "done" as const, completed_at: "2026-12-08T12:00:00Z" };
+    mocked.moveTask.mockResolvedValue(doneTask);
+    mocked.deleteTask.mockResolvedValue(undefined);
+    const { client, hook } = harness();
+    const priorityKey = ["priorities", workspaceId, "2026-12-08", "2026-12-08"];
+    client.setQueryData(priorityKey, []);
+    await act(async () => { await hook.result.current.move.mutateAsync({ id: row.id, status: "done", position: row.position }); });
+    await waitFor(() => expect(client.getQueryState(priorityKey)?.isInvalidated).toBe(true));
+    client.getQueryCache().find({ queryKey: priorityKey })?.setState({ isInvalidated: false });
+    await act(async () => { await hook.result.current.remove.mutateAsync(row.id); });
+    await waitFor(() => expect(client.getQueryState(priorityKey)?.isInvalidated).toBe(true));
+  });
 });

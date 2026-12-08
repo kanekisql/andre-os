@@ -14,6 +14,9 @@ export function useDeleteTask(workspaceId: string) {
       return { previous };
     },
     onError: (_error, _id, context) => { if (context?.previous) qc.setQueryData(key, context.previous); },
-    onSettled: () => qc.invalidateQueries({ queryKey: key }),
+    onSettled: () => Promise.all([
+      qc.invalidateQueries({ queryKey: key }),
+      qc.invalidateQueries({ queryKey: ["priorities", workspaceId] }),
+    ]),
   });
 }

@@ -22,6 +22,9 @@ export function useUpdateTask(workspaceId: string) {
     },
     onError: (_error, _input, context) => { if (context?.previous) qc.setQueryData(key, context.previous); },
     onSuccess: task => qc.setQueryData<Task[]>(key, old => old?.map(current => current.id === task.id ? task : current)),
-    onSettled: () => qc.invalidateQueries({ queryKey: key }),
+    onSettled: () => Promise.all([
+      qc.invalidateQueries({ queryKey: key }),
+      qc.invalidateQueries({ queryKey: ["priorities", workspaceId] }),
+    ]),
   });
 }

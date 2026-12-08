@@ -19,6 +19,8 @@ Archivo: `supabase/migrations/20261207000001_daily_priorities.sql`. Depende de f
 
 No hay slot temporal: el CHECK solo acepta 1–3 y la unicidad del slot es inmediata. Las llamadas PostgREST individuales no pueden intercambiar dos slots de forma atómica. Para F4-T2 se usará borrar la prioridad del slot anterior y después insertarla en el slot nuevo. Si el INSERT falla, el cliente deberá restaurar la fila anterior; puede existir un intervalo breve sin esa prioridad. No se añade RPC en esta migración.
 
+En F4-T3, `reorderPriorities` lee las filas del día, las borra y las inserta de nuevo en el orden solicitado, asignando slots consecutivos desde 1. Si la inserción falla, intenta restaurar todas las filas originales y devuelve un error que distingue entre restauración correcta e incompleta. El borrado y la inserción son llamadas separadas, no una transacción: durante el intervalo puede faltar el día completo y la restauración también puede fallar (por ejemplo, si cambia el acceso o hay una caída de red). En ese caso el error indica que se debe actualizar la lista y revisar el día. La operación valida que los IDs solicitados correspondan exactamente a las filas leídas, pero no evita una escritura concurrente entre lectura y borrado; al fallar una restricción única se intenta restaurar la lectura original.
+
 ## Impacto y riesgos
 
 Añade una tabla, un índice, cuatro políticas RLS, un trigger y una función auxiliar privada. Borrar una tarea, workspace o perfil elimina sus prioridades por cascada. Las prioridades son personales incluso en workspaces compartidos. El trigger bloquea prioridades nuevas o cambios de referencia a tareas completadas; las filas históricas permanecen si una tarea priorizada se completa posteriormente.
