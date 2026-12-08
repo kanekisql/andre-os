@@ -186,3 +186,11 @@ El XP también se deriva, sin libro mayor: 10 por tarea completada (`XP_PER_TASK
 **Límites conocidos:** El historial se deriva de tareas y prioridades; borrar una tarea puede borrar en cascada su prioridad y cambiar resultados históricos. El XP derivado no es un libro mayor y puede cambiar si cambia o se elimina el historial. Los helpers reciben `today` y zona horaria explícitos, no leen el reloj ni tienen efectos. La idempotencia se aplica por `id` cuando está disponible; los registros sin ID siempre cuentan individualmente. El origen real de estos IDs será `daily_priorities` en F4-T2.
 
 **Consecuencia:** F4-T1 fija reglas puras comprobables sin UI, datos remotos ni cambios de esquema. La conexión y persistencia de prioridades quedan para F4-T2; el registro auditable de XP queda para Fase 7.
+
+## ADR-025 — Prioridades diarias personales
+
+**Estado:** Aprobada para F4-T2; migración local preparada, no aplicada.
+
+**Decisión:** Guardar selecciones en `daily_priorities`, separadas de `tasks`, porque son una selección personal por fecha y slot, no un atributo estable de la tarea. Cada autor miembro de un workspace dispone de tres slots diarios (1–3), con unicidad de tarea por fecha. Las prioridades son privadas por autor incluso en workspaces compartidos. XP, nivel y racha se derivan y no se almacenan.
+
+**Consecuencia:** La migración depende de `tasks` y debe aplicarse después. El reordenamiento F4-T2 usará borrar e insertar el slot destino; si falla el INSERT, la UI deberá restaurar la prioridad anterior.
