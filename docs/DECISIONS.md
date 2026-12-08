@@ -170,3 +170,19 @@ El tablero anuncia éxitos y errores mediante una región `aria-live`. Solo se a
 **Decisión:** Los miembros del workspace pueden leer sus tareas; solo `created_by` puede insertar, actualizar o borrar una tarea. La conversión solo puede enlazar una idea del mismo workspace.
 
 **Consecuencia:** Las vistas de espacios compartidos pueden mostrar tareas que el usuario no puede modificar. La migración fuerza RLS y limita permisos de columna; hay que confirmar políticas y grants con consultas de solo lectura y el guion RLS en una base de prueba antes de habilitar datos reales.
+
+## ADR-024 — Reglas de racha, nivel y XP (Fase 4)
+
+**Estado:** Aprobada para F4-T1; reglas puras derivadas localmente, sin persistencia de gamificación.
+
+**Contexto:** El Dashboard necesita reglas consistentes para prioridades diarias, rachas, progreso semanal, nivel y XP antes de conectar UI o datos en F4-T2.
+
+**Decisión:** Cada día admite hasta tres prioridades (`DAILY_PRIORITIES_MAX = 3`), elegidas entre tareas abiertas. Un día gris es un día cerrado sin prioridades y rompe la racha. Un día es exitoso si tiene al menos una prioridad y todas las tareas asociadas se completaron ese mismo día local; se compara la fecha local de `completed_at` con la fecha de prioridad. Completar después no acredita el día. Un día cerrado con alguna prioridad incompleta es fallido y rompe la racha. El día actual es abierto mientras falten prioridades por completar, exitoso si todas están completas y no rompe una racha mientras siga abierto; las fechas futuras son futuras.
+
+La semana va de lunes a domingo en la zona horaria del perfil. El nivel empieza en 1 y se deriva del historial: cada semana cerrada con al menos cinco días exitosos (`LEVEL_WEEK_TARGET = 5`) suma un nivel; de cero a cuatro no suma. Una semana solo se considera cerrada cuando el domingo local ya pasó; la semana en curso no sube de nivel y presenta su progreso de días exitosos sobre cinco.
+
+El XP también se deriva, sin libro mayor: 10 por tarea completada (`XP_PER_TASK`), 5 adicionales por prioridad completada dentro de su día (`XP_PER_PRIORITY`) y 25 por día exitoso (`XP_PER_SUCCESS_DAY`). El nivel y XP no se almacenan. El libro append-only `xp_events`, con controles contra duplicados, se difiere a Logros/Fase 7. En F4-T2 se almacenarán las selecciones diarias en `daily_priorities`.
+
+**Límites conocidos:** El historial se deriva de tareas y prioridades; borrar una tarea puede borrar en cascada su prioridad y cambiar resultados históricos. El XP derivado no es un libro mayor y puede cambiar si cambia o se elimina el historial. Los helpers reciben `today` y zona horaria explícitos, no leen el reloj ni tienen efectos. Los registros idénticos de prioridad se colapsan para que reintentos no dupliquen XP; prioridades distintas del mismo día siguen contando por separado.
+
+**Consecuencia:** F4-T1 fija reglas puras comprobables sin UI, datos remotos ni cambios de esquema. La conexión y persistencia de prioridades quedan para F4-T2; el registro auditable de XP queda para Fase 7.

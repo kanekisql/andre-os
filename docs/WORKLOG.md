@@ -1,5 +1,9 @@
 # WORKLOG — ANDRE OS
 
+## Inicio de Fase 4
+
+- F4-T1: se inicia la capa pura de reglas de gamificación (fechas locales, estado diario, racha, nivel y XP), con ADR-024. Sin UI, persistencia ni conexión remota; `daily_priorities` queda para F4-T2 y `xp_events` para Fase 7.
+
 ## Estado actual
 
 ### Cierre de Fase 3 (2026-12-07)
