@@ -2,6 +2,8 @@
 
 ## Inicio de Fase 4
 
+- F4-T4 (2026-12-10): tarjeta real «Prioridades de hoy» en Dashboard, con fecha por zona horaria del perfil, selector de tareas, completar sincronizado con la caché del Kanban, quitar y reordenar. La consulta fallida queda aislada en la tarjeta. Verificación local: typecheck correcto; Vitest 37 archivos/244 pruebas correctos; lint 0 errores y exactamente 9 avisos preexistentes de Auth; build correcto (2427 módulos, 2 avisos Rollup en anotaciones de Zod); `git diff --check` y UTF-8/mojibake correctos. Checklist manual con datos reales pendiente de aplicar `daily_priorities`; ver `docs/QA_FASE4.md`. Sin llamadas remotas.
+
 - F4-T3 (2026-12-08): capa local de prioridades diarias, validación Zod, servicio Supabase, hooks optimistas con rollback y reglas puras; invalidación de prioridades al borrar o cambiar el estado de tareas. Reordenamiento secuencial con intento de restauración documentado. Pruebas locales añadidas; migración sin aplicar y sin llamadas remotas.
 
 - F4-T1: se inicia la capa pura de reglas de gamificación (fechas locales, estado diario, racha, nivel y XP), con ADR-024. Sin UI, persistencia ni conexión remota; `daily_priorities` queda para F4-T2 y `xp_events` para Fase 7.
