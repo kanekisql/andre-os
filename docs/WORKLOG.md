@@ -2,6 +2,8 @@
 
 ## Inicio de Fase 4
 
+- F4-T5b (2026-12-10): Dashboard conectado a estadísticas de tareas y Bandeja; progreso semanal de lunes a domingo con fechas accesibles, estado textual y resaltado de hoy; tarjeta real de nivel/XP con avance semanal y estado de carga/error aislado. Se eliminó `PendingIdeasStat` al migrar su integración a `DashboardPage`. Cobertura local de cifras, actualización optimista compartida y errores; checklist manual en `docs/QA_FASE4.md`.
+
 - F4-T5a (2026-12-10): hook local de estadísticas/gamificación con fechas del perfil, tareas y prioridades en ventana de 180 días; el error de prioridades no bloquea las estadísticas de tareas. El mensaje de día completado distingue una prioridad de tres. ADR-026 define cifras y límites; sin cambios a UI de Dashboard ni consultas remotas.
 
 - F4-T4 (2026-12-10): tarjeta real «Prioridades de hoy» en Dashboard, con fecha por zona horaria del perfil, selector de tareas, completar sincronizado con la caché del Kanban, quitar y reordenar. La consulta fallida queda aislada en la tarjeta. Verificación local: typecheck correcto; Vitest 37 archivos/244 pruebas correctos; lint 0 errores y exactamente 9 avisos preexistentes de Auth; build correcto (2427 módulos, 2 avisos Rollup en anotaciones de Zod); `git diff --check` y UTF-8/mojibake correctos. Checklist manual con datos reales pendiente de aplicar `daily_priorities`; ver `docs/QA_FASE4.md`. Sin llamadas remotas.

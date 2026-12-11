@@ -22,6 +22,23 @@ Ejecutar los puntos con datos reales solo después de aplicar y verificar la mig
 
 **Estado F4-T4:** cobertura automatizada local añadida; checklist con datos reales pendiente de aplicar `daily_priorities`. No se han realizado llamadas a Supabase remoto.
 
-## F4-T5 y F4-T6
+## F4-T5b — Estadísticas, progreso semanal y nivel
 
-Pendientes de definición e implementación; se añadirán aquí sus checklists cuando correspondan.
+La comprobación local usa datos del usuario en la aplicación. Las pruebas automatizadas no sustituyen esta revisión visual/accesible. No se requiere aplicar una migración nueva; las prioridades necesitan que `daily_priorities` esté disponible en el entorno usado.
+
+- [ ] Confirmar que «Pendientes» cuenta tareas `todo` y `in_progress`; su pista muestra por separado «N ideas en la Bandeja» y cambia al capturar/eliminar una idea sin recargar.
+- [ ] Completar una tarea desde «Prioridades de hoy» y comprobar que «Pendientes» baja, «Completadas» (hoy) sube y «Atrasadas» baja si tenía vencimiento anterior. Verificar también completado desde Kanban.
+- [ ] Comprobar «Completadas» con tareas finalizadas hoy y antes de hoy: la cifra principal es de hoy y la pista refleja el total cargado.
+- [ ] Cambiar temporalmente la zona horaria del perfil y comprobar que «Completadas hoy», fechas y vencimientos siguen el día local.
+- [ ] En «Progreso semanal», verificar siete columnas de lunes a domingo, etiquetas completas anunciadas por lector de pantalla, iconos y texto de éxito/fallido/gris/abierto/futuro, progreso de prioridades cuando hay alguna, y resaltado de hoy.
+- [ ] Comprobar el contador «x de 5 días exitosos esta semana» y que los días futuros no se presentan como días completados.
+- [ ] En «Nivel y experiencia», verificar nivel, XP total, semanas superadas, barra anunciada como progreso con máximo cinco, días restantes hasta el cierre del domingo y la nota de evaluación semanal.
+- [ ] Con `prefers-reduced-motion: reduce`, verificar que la barra y skeletons no animan/transicionan.
+- [ ] Provocar errores separados de tareas, Bandeja y prioridades. El error de Bandeja no debe ocultar cifras de tareas; el error de prioridades debe conservar las cifras de tareas y dejar racha en «—». Usar «Reintentar» y comprobar recuperación por tarjeta.
+- [ ] Confirmar que el Dashboard y «Mi siguiente acción» siguen visibles durante cada error, sin mostrar «Ideas recientes».
+
+**Límites:** La lista actual de tareas limita los totales a 500 filas. La racha, nivel, prioridades puntuables y éxitos semanales solo consideran el historial de prioridades de los últimos 180 días. La validación de RLS y persistencia requiere un entorno remoto autorizado; no se incluye en este checklist local.
+
+## F4-T6
+
+Pendiente de definición e implementación; se añadirá aquí su checklist cuando corresponda.
