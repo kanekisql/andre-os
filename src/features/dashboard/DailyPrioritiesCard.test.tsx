@@ -198,12 +198,21 @@ describe("DailyPrioritiesCard", () => {
     expect(screen.getByRole("link", { name: "Tareas" })).toHaveAttribute("href", "/tareas");
   });
 
-  it("muestra el día completado solo si hay prioridades y todas están completadas", () => {
+  it("muestra el día completado con el texto según la cantidad de prioridades", () => {
     const empty = renderCard([]);
     expect(screen.queryByText("¡Tres de tres! Día completado")).not.toBeInTheDocument();
+    expect(screen.queryByText("¡Día completado!")).not.toBeInTheDocument();
     empty.unmount();
     const done = task("task-1", "Lista", "done");
     renderCard([done], [priority("p1", done.id, 1)]);
+    expect(screen.getByText("¡Día completado!")).toBeInTheDocument();
+    expect(screen.queryByText("¡Tres de tres! Día completado")).not.toBeInTheDocument();
+  });
+
+  it("usa el mensaje de tres de tres cuando se completan tres prioridades", () => {
+    const tasks = [task("task-1", "Uno", "done"), task("task-2", "Dos", "done"), task("task-3", "Tres", "done")];
+    renderCard(tasks, tasks.map((item, index) => priority(`p${index + 1}`, item.id, index + 1)));
     expect(screen.getByText("¡Tres de tres! Día completado")).toBeInTheDocument();
+    expect(screen.queryByText("¡Día completado!")).not.toBeInTheDocument();
   });
 });

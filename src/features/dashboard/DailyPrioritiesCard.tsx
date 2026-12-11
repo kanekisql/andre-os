@@ -251,7 +251,7 @@ export function DailyPrioritiesCard() {
       ) : (
         <>
           {mutationError && <p className="mb-3 text-sm text-danger" role="alert">{errorMessage(mutationError)}</p>}
-          {allCompleted && <p className="mb-3 text-sm font-medium text-brand" role="status" aria-live="polite">¡Tres de tres! Día completado</p>}
+          {allCompleted && <p className="mb-3 text-sm font-medium text-brand" role="status" aria-live="polite">{todayPriorities.length === 3 ? "¡Tres de tres! Día completado" : "¡Día completado!"}</p>}
           {eligible.length === 0 && todayPriorities.length === 0 && !allCompleted && (
             <p className="mb-3 text-sm text-muted">
               No tienes tareas pendientes. Crea una en <Link className="rounded underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40" to="/tareas">Tareas</Link>.
