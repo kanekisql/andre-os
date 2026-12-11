@@ -39,5 +39,7 @@ describe("schemas de eventos de calendario", () => {
     expect(createEventSchema.safeParse({ ...allDay, description: "x".repeat(2001) }).success).toBe(false);
     expect(updateEventSchema.safeParse({ id: workspaceId }).success).toBe(false);
     expect(updateEventSchema.safeParse({ id: workspaceId, title: "Nuevo" }).success).toBe(true);
+    expect(updateEventSchema.safeParse({ id: workspaceId, startTime: null }).success).toBe(false);
+    expect(updateEventSchema.safeParse({ id: workspaceId, startTime: null, endTime: null }).success).toBe(true);
   });
 });

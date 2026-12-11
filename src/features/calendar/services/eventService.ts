@@ -2,7 +2,6 @@ import { z } from "zod";
 import { AppError } from "@/lib/errors/AppError";
 import { mapSupabaseError } from "@/lib/errors/mapSupabaseError";
 import { supabase } from "@/lib/supabase";
-import { CALENDAR_EVENTS_LIST_LIMIT } from "@/features/calendar/constants";
 import { createEventSchema, listEventsSchema, updateEventSchema, type CreateEventInput, type UpdateEventInput } from "@/features/calendar/schemas/eventSchemas";
 import type { CalendarEvent } from "@/features/calendar/types";
 import type { Tables } from "@/types/database";
@@ -48,7 +47,7 @@ export const eventService = {
     const parsed = listEventsSchema.parse({ workspaceId, fromDate, toDate });
     const { data, error } = await client().from("calendar_events").select(eventColumns)
       .eq("workspace_id", parsed.workspaceId).gte("event_date", parsed.fromDate).lte("event_date", parsed.toDate)
-      .order("event_date", { ascending: true }).order("start_time", { ascending: true }).limit(CALENDAR_EVENTS_LIST_LIMIT);
+      .order("event_date", { ascending: true }).order("start_time", { ascending: true });
     if (error) throw mapSupabaseError(error);
     return ((data ?? []) as unknown as CalendarEventRow[]).map(mapEvent);
   },

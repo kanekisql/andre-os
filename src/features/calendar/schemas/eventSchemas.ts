@@ -38,7 +38,11 @@ export const updateEventSchema = z.object({
   startTime: time.optional(),
   endTime: time.optional(),
 }).refine(value => Object.keys(value).some(key => key !== "id"), "Indica al menos un cambio.")
-  .refine(validTimeRange, { message: "La hora de fin requiere un inicio anterior.", path: ["endTime"] });
+  .refine(validTimeRange, { message: "La hora de fin requiere un inicio anterior.", path: ["endTime"] })
+  .refine(value => value.startTime !== null || value.endTime === null, {
+    message: "Al quitar la hora de inicio, quita también la hora de fin.",
+    path: ["endTime"],
+  });
 
 export const listEventsSchema = z.object({
   workspaceId: uuid,
