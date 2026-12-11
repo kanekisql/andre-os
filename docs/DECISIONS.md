@@ -194,3 +194,17 @@ El XP también se deriva, sin libro mayor: 10 por tarea completada (`XP_PER_TASK
 **Decisión:** Guardar selecciones en `daily_priorities`, separadas de `tasks`, porque son una selección personal por fecha y slot, no un atributo estable de la tarea. Cada autor miembro de un workspace dispone de tres slots diarios (1–3), con unicidad de tarea por fecha. Las prioridades son privadas por autor incluso en workspaces compartidos. XP, nivel y racha se derivan y no se almacenan.
 
 **Consecuencia:** La migración depende de `tasks` y debe aplicarse después. El reordenamiento F4-T2 usará borrar e insertar el slot destino; si falla el INSERT, la UI deberá restaurar la prioridad anterior.
+
+## ADR-026 — Definiciones de estadísticas del Dashboard
+
+**Estado:** Aprobada para F4-T5a; derivación local mediante tareas y prioridades.
+
+**Contexto:** Las cifras del Dashboard deben conservar los calendarios del perfil y coincidir con las reglas puras de gamificación de ADR-024.
+
+**Decisión:** «Pendientes» cuenta las tareas con estado `todo` o `in_progress`; la cifra de ideas pendientes de Bandeja se mantiene separada y puede aparecer como pista/contexto de Bandeja. «Completadas hoy» cuenta tareas `done` cuya `completed_at`, convertida a la zona horaria del perfil, cae en la fecha local de hoy. «Completadas» total cuenta las tareas `done` cargadas. «Atrasadas» cuenta tareas abiertas con `due_date` anterior a hoy local.
+
+El historial de prioridades usado para racha, semana, nivel y XP cubre desde hoy menos 179 días hasta hoy, ambos inclusive (180 fechas locales). Su clave de consulta tiene el rango completo y es distinta de la consulta de prioridades de hoy de `DailyPrioritiesCard`. Racha, semana y nivel usan las reglas de ADR-024; el XP se deriva con 10 por tarea completada cargada, más puntos por prioridades completadas a tiempo y días exitosos del historial disponible. Si falla la consulta de prioridades, las estadísticas de tareas siguen disponibles y los cálculos de gamificación se neutralizan.
+
+**Límites:** La consulta de tareas conserva su límite de 500 filas; el total de tareas y el XP por tarea se calculan sobre esas filas cargadas. Racha, nivel, prioridades puntuables y días exitosos no consideran prioridades anteriores a la ventana de 180 días, por lo que son cifras históricas parciales. El XP y el nivel siguen derivados y pueden variar al cambiar o borrar tareas/prioridades; no son un libro mayor.
+
+**Consecuencia:** El Dashboard presenta conteos de tareas con fechas locales coherentes y gamificación reconstruible, sin persistir agregados ni incluir el conteo de Bandeja en «Pendientes».
