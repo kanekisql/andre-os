@@ -43,7 +43,7 @@ vi.mock("@/features/tasks/services/taskService", () => ({ taskService: {
 vi.mock("@/features/priorities/services/priorityService", () => ({ priorityService: {
   listPriorities: async (workspaceId: string, fromDate: string, toDate: string) => memory.priorities
     .filter(priority => priority.workspaceId === workspaceId && priority.date >= fromDate && priority.date <= toDate)
-    .map(({ workspaceId: _workspaceId, ...priority }) => ({ ...priority })),
+    .map(priority => ({ id: priority.id, taskId: priority.taskId, date: priority.date, slot: priority.slot, createdAt: priority.createdAt })),
   addPriority: async (input: { workspaceId: string; taskId: string; date: string; slot: number }) => {
     const priority = { id: `priority-${++memory.nextPriorityId}`, taskId: input.taskId, date: input.date, slot: input.slot, createdAt: new Date().toISOString() };
     memory.priorities.push({ ...priority, workspaceId: input.workspaceId });
@@ -55,7 +55,8 @@ vi.mock("@/features/priorities/services/priorityService", () => ({ priorityServi
     memory.priorities = memory.priorities.map(priority => priority.workspaceId === input.workspaceId && priority.date === input.date && slots.has(priority.id)
       ? { ...priority, slot: slots.get(priority.id)! } : priority);
     return memory.priorities.filter(priority => priority.workspaceId === input.workspaceId && priority.date === input.date)
-      .map(({ workspaceId: _workspaceId, ...priority }) => ({ ...priority })).sort((a, b) => a.slot - b.slot);
+      .map(priority => ({ id: priority.id, taskId: priority.taskId, date: priority.date, slot: priority.slot, createdAt: priority.createdAt }))
+      .sort((a, b) => a.slot - b.slot);
   },
 } }));
 vi.mock("@/features/inbox/services/inboxService", () => ({ inboxService: {
