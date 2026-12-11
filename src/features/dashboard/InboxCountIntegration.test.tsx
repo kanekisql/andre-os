@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 
@@ -19,6 +20,8 @@ const mocks = vi.hoisted(() => ({
   listInboxItems: vi.fn(async ({ workspaceId }: { workspaceId: string }) => ({ items: mocks.items.filter((item) => item.workspace_id === workspaceId), nextCursor: null })),
   updateInboxItem: vi.fn(async (id: string, content: string) => { const item = mocks.items.find((row) => row.id === id)!; item.content = content; return item; }),
   deleteInboxItem: vi.fn(async (id: string) => { mocks.count -= 1; mocks.items = mocks.items.filter((item) => item.id !== id); }),
+  listTasks: vi.fn(async () => []),
+  listPriorities: vi.fn(async () => []),
 }));
 vi.mock("@/features/inbox/services/inboxService", () => ({ inboxService: {
   countInboxItems: () => mocks.countInboxItems(),
@@ -27,9 +30,10 @@ vi.mock("@/features/inbox/services/inboxService", () => ({ inboxService: {
   update: (id: string, content: string) => mocks.updateInboxItem(id, content),
   deleteInboxItem: (id: string) => mocks.deleteInboxItem(id),
 } }));
+vi.mock("@/features/tasks/services/taskService", () => ({ taskService: { listTasks: () => mocks.listTasks(), createTask: vi.fn(), updateTask: vi.fn(), moveTask: vi.fn(), deleteTask: vi.fn() } }));
+vi.mock("@/features/priorities/services/priorityService", () => ({ priorityService: { listPriorities: () => mocks.listPriorities(), addPriority: vi.fn(), removePriority: vi.fn(), reorderPriorities: vi.fn() } }));
 vi.mock("@/features/profile/hooks/useProfile", () => ({ useProfile: () => ({ isPending: false, isError: false, data: { default_workspace_id: "123e4567-e89b-42d3-a456-426614174000" } }) }));
-import { CaptureIdeaCard } from "@/features/dashboard/CaptureIdeaCard";
-import { PendingIdeasStat } from "@/features/dashboard/PendingIdeasStat";
+import { DashboardPage } from "@/features/dashboard/DashboardPage";
 import { useDeleteInboxItem } from "@/features/inbox/hooks/useDeleteInboxItem";
 import { useInboxItems } from "@/features/inbox/hooks/useInboxItems";
 import { useInboxCount } from "@/features/inbox/hooks/useInboxCount";
@@ -48,7 +52,7 @@ function WorkspacePanel({ workspaceId }: { workspaceId: string }) {
 
 function renderWithClient(children: ReactNode) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return { ...render(<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>), queryClient };
+  return { ...render(<QueryClientProvider client={queryClient}><MemoryRouter>{children}</MemoryRouter></QueryClientProvider>), queryClient };
 }
 
 describe("integración del conteo de ideas", () => {
@@ -56,21 +60,21 @@ describe("integración del conteo de ideas", () => {
 
   it("actualiza Pendientes al guardar desde CaptureIdeaCard sin recargar", async () => {
     const user = userEvent.setup();
-    renderWithClient(<><CaptureIdeaCard /><PendingIdeasStat /></>);
-    await waitFor(() => expect(screen.getByText("4", { exact: true })).toBeInTheDocument());
+    renderWithClient(<DashboardPage />);
+    await waitFor(() => expect(screen.getByText("4 ideas en la Bandeja", { exact: true })).toBeInTheDocument());
     await user.type(screen.getByLabelText("Idea o pendiente"), "Preparar propuesta");
     await user.click(screen.getByRole("button", { name: "Guardar" }));
-    await waitFor(() => expect(screen.getByText("5", { exact: true })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("5 ideas en la Bandeja", { exact: true })).toBeInTheDocument());
     expect(screen.getByText("Guardado en tu bandeja.")).toBeInTheDocument();
     expect(mocks.createInboxItem).toHaveBeenCalledOnce();
   });
 
   it("actualiza Pendientes al borrar con useDeleteInboxItem sin recargar", async () => {
     const user = userEvent.setup();
-    renderWithClient(<><PendingIdeasStat /><DeleteIdeaButton /></>);
-    await waitFor(() => expect(screen.getByText("4", { exact: true })).toBeInTheDocument());
+    renderWithClient(<><DashboardPage /><DeleteIdeaButton /></>);
+    await waitFor(() => expect(screen.getByText("4 ideas en la Bandeja", { exact: true })).toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Borrar idea" }));
-    await waitFor(() => expect(screen.getByText("3", { exact: true })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("3 ideas en la Bandeja", { exact: true })).toBeInTheDocument());
     expect(mocks.deleteInboxItem).toHaveBeenCalledOnce();
   });
 
@@ -95,24 +99,24 @@ describe("integración del conteo de ideas", () => {
 
   it("captura, vuelve a montar la Bandeja, edita y elimina con el conteo sincronizado", async () => {
     const user = userEvent.setup();
-    const dashboard = renderWithClient(<><CaptureIdeaCard /><PendingIdeasStat /></>);
-    await waitFor(() => expect(screen.getByText("4", { exact: true })).toBeInTheDocument());
+    const dashboard = renderWithClient(<DashboardPage />);
+    await waitFor(() => expect(screen.getByText("4 ideas en la Bandeja", { exact: true })).toBeInTheDocument());
     await user.type(screen.getByLabelText("Idea o pendiente"), "Revisar presupuesto");
     await user.click(screen.getByRole("button", { name: "Guardar" }));
-    await waitFor(() => expect(screen.getByText("5", { exact: true })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("5 ideas en la Bandeja", { exact: true })).toBeInTheDocument());
     dashboard.unmount();
 
-    render(<QueryClientProvider client={dashboard.queryClient}><PendingIdeasStat /><InboxList workspaceId="123e4567-e89b-42d3-a456-426614174000" timezone="UTC" /></QueryClientProvider>);
+    render(<QueryClientProvider client={dashboard.queryClient}><MemoryRouter><DashboardPage /><InboxList workspaceId="123e4567-e89b-42d3-a456-426614174000" timezone="UTC" /></MemoryRouter></QueryClientProvider>);
     await screen.findByText("Revisar presupuesto");
     await user.click(screen.getByRole("button", { name: "Editar idea" }));
     const field = screen.getByRole("textbox", { name: "Editar idea" });
     await user.clear(field);
     await user.type(field, "Presupuesto actualizado");
-    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    await user.click(screen.getAllByRole("button", { name: "Guardar" })[1]!);
     await screen.findByText("Presupuesto actualizado");
     await user.click(screen.getByRole("button", { name: "Eliminar idea" }));
     await user.click(screen.getByRole("button", { name: "Eliminar" }));
-    await waitFor(() => expect(screen.getByText("4", { exact: true })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("4 ideas en la Bandeja", { exact: true })).toBeInTheDocument());
     expect(screen.queryByText("Ideas recientes")).not.toBeInTheDocument();
   });
 });
