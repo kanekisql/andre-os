@@ -51,8 +51,8 @@ export const primaryNav: NavItem[] = [
     label: "Calendario",
     icon: CalendarDays,
     phase: 5,
-    description: "Vistas diaria, semanal y mensual de tus tareas.",
-    planned: ["Vista diaria, semanal y mensual", "Crear y editar desde el calendario"],
+    description: "Vistas diaria, semanal y mensual de tus tareas y eventos.",
+    planned: [],
   },
   {
     path: "/objetivos",
