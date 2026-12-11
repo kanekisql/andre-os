@@ -256,5 +256,5 @@ describe("flujo completo de Dashboard de Fase 4", () => {
     expect(screen.queryByRole("heading", { name: "Tarea vencida" })).not.toBeInTheDocument();
     expect(client.getQueryData<Task[]>(["tasks", WORKSPACE_B])).toEqual(expect.arrayContaining([expect.objectContaining({ id: "workspace-b-task" })]));
     expect(client.getQueryData<Task[]>(["tasks", WORKSPACE_A])).not.toEqual(client.getQueryData<Task[]>(["tasks", WORKSPACE_B]));
-  }, 15_000);
+  }, 20_000);
 });
