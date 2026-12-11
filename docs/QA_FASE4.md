@@ -1,6 +1,17 @@
 # QA manual de Fase 4
 
-Este checklist se amplía por tarea conforme avance la Fase 4. La tabla `daily_priorities` está preparada en el repositorio, pero todavía no se ha aplicado en Supabase. Por eso la comprobación con datos reales queda pendiente; las pruebas locales no verifican RLS ni persistencia remota.
+Fase 4 queda cerrada en código local. La tabla `daily_priorities` está preparada en el repositorio, pero no está aplicada en Supabase; por ello la comprobación con datos reales, persistencia y RLS sigue pendiente. Las pruebas automatizadas locales no verifican esos puntos remotos.
+
+## Estado de cierre
+
+- Flujo automatizado de Dashboard, prioridades, Kanban, XP y aislamiento de workspace cubierto localmente.
+- `npm.cmd run typecheck`: correcto.
+- `npm.cmd test`: 41 archivos y 258 pruebas aprobados en dos ejecuciones consecutivas.
+- `npm.cmd run lint`: 0 errores y exactamente 9 avisos existentes en Auth.
+- `npm.cmd run build`: correcto; 2429 módulos transformados y 2 avisos de Rollup sobre anotaciones `@__PURE__` de Zod.
+- `git diff --check` y revisión de UTF-8/mojibake: correctos.
+
+Los resultados locales no sustituyen la validación manual con dos cuentas ni la revisión de RLS después de aplicar las tablas en el entorno previsto.
 
 ## F4-T4 — Prioridades de hoy en Dashboard
 
@@ -37,8 +48,24 @@ La comprobación local usa datos del usuario en la aplicación. Las pruebas auto
 - [ ] Provocar errores separados de tareas, Bandeja y prioridades. El error de Bandeja no debe ocultar cifras de tareas; el error de prioridades debe conservar las cifras de tareas y dejar racha en «—». Usar «Reintentar» y comprobar recuperación por tarjeta.
 - [ ] Confirmar que el Dashboard y «Mi siguiente acción» siguen visibles durante cada error, sin mostrar «Ideas recientes».
 
-**Límites:** La lista actual de tareas limita los totales a 500 filas. La racha, nivel, prioridades puntuables y éxitos semanales solo consideran el historial de prioridades de los últimos 180 días. La validación de RLS y persistencia requiere un entorno remoto autorizado; no se incluye en este checklist local.
+## Riesgos y pendientes de Fase 4
 
-## F4-T6
+- La lista actual limita el cómputo a 500 tareas.
+- La racha, el nivel, las prioridades puntuables y los éxitos semanales derivan de una ventana de historial de 180 días.
+- El reordenamiento borra y vuelve a insertar filas en operaciones separadas; no es atómico y la restauración puede fallar.
+- El historial de gamificación es derivado: borrar tareas puede cambiar resultados históricos.
+- El XP derivado no es un libro mayor inmutable.
+- RLS y persistencia no están verificadas en un entorno remoto.
+- Las tablas de Fase 3/4 aún no están aplicadas; el Dashboard debe mostrar un error elegante y recuperable cuando no estén disponibles.
 
-Pendiente de definición e implementación; se añadirá aquí su checklist cuando corresponda.
+## Cierre de Fase 4
+
+La verificación local cubre código y pruebas con servicios simulados. Cuando las tablas estén aplicadas en un entorno de prueba autorizado, completar con dos cuentas distintas:
+
+- [ ] Con la cuenta A, crear tareas y prioridades; confirmar que la cuenta B no ve ni modifica las prioridades de A.
+- [ ] Confirmar que cada cuenta solo puede leer, insertar, reordenar y borrar sus propias prioridades dentro de sus workspaces permitidos.
+- [ ] Verificar aislamiento de tareas y prioridades entre workspaces y que las restricciones rechacen duplicados, slots fuera de 1–3 y tareas completadas.
+- [ ] Revisar las políticas/grants RLS desplegados y registrar el resultado por entorno, sin usar cuentas o datos de producción para pruebas destructivas.
+- [ ] Confirmar persistencia tras recargar y el comportamiento del Dashboard ante errores de permisos o disponibilidad.
+
+La migración sigue **NO aplicada**. Su orden y dependencias están documentados en `docs/MIGRACION_DAILY_PRIORITIES.md` (`tasks` → `daily_priorities`).

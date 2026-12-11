@@ -2,6 +2,8 @@
 
 ## Inicio de Fase 4
 
+- F4-T6b (2026-12-10): cierre local de Fase 4. Flujo completo del Dashboard con timeout de 20 s; suite completa aprobada dos veces (41 archivos/258 pruebas cada vez), typecheck y build correctos (2429 módulos, 2 avisos Rollup de Zod), lint con 0 errores y exactamente 9 avisos de Auth. `git diff --check` y UTF-8/mojibake correctos. Migraciones tasks y `daily_priorities` no aplicadas; checklist de dos cuentas y verificación remota de RLS quedan pendientes. Riesgos y checklist en `docs/QA_FASE4.md`; orden de migración en `docs/MIGRACION_DAILY_PRIORITIES.md`.
+
 - F4-T5b (2026-12-10): Dashboard conectado a estadísticas de tareas y Bandeja; progreso semanal de lunes a domingo con fechas accesibles, estado textual y resaltado de hoy; tarjeta real de nivel/XP con avance semanal y estado de carga/error aislado. Se eliminó `PendingIdeasStat` al migrar su integración a `DashboardPage`. Cobertura local de cifras, actualización optimista compartida y errores; checklist manual en `docs/QA_FASE4.md`.
 
 - F4-T5a (2026-12-10): hook local de estadísticas/gamificación con fechas del perfil, tareas y prioridades en ventana de 180 días; el error de prioridades no bloquea las estadísticas de tareas. El mensaje de día completado distingue una prioridad de tres. ADR-026 define cifras y límites; sin cambios a UI de Dashboard ni consultas remotas.

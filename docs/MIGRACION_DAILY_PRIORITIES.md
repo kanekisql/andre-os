@@ -2,9 +2,9 @@
 
 ## Propósito y estado
 
-Prepara `public.daily_priorities` para que cada usuario miembro de un workspace guarde hasta tres tareas abiertas por fecha local. La migración está **preparada localmente y no aplicada**. No ejecuta SQL remoto ni modifica datos existentes.
+Prepara `public.daily_priorities` para que cada usuario miembro de un workspace guarde hasta tres tareas abiertas por fecha local. La migración está **NO APLICADA**: solo está preparada localmente y no modifica datos existentes. Orden requerido: `tasks` → `daily_priorities`; aplicar `daily_priorities` antes de `tasks` no es válido.
 
-Archivo: `supabase/migrations/20261207000001_daily_priorities.sql`. Depende de foundation (`20261122000001`) y de tasks (`20261206000001_tasks.sql`), que **debe aplicarse antes**. Orden autorizado: `tasks` → `daily_priorities`.
+Archivo: `supabase/migrations/20261207000001_daily_priorities.sql`. Depende de foundation (`20261122000001`) y de tasks (`20261206000001_tasks.sql`), que **debe aplicarse antes**. No se ha aplicado ninguna migración como parte del cierre de Fase 4.
 
 ## Esquema, integridad y seguridad
 
