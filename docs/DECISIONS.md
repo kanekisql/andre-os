@@ -208,3 +208,13 @@ El historial de prioridades usado para racha, semana, nivel y XP cubre desde hoy
 **Límites:** La consulta de tareas conserva su límite de 500 filas; el total de tareas y el XP por tarea se calculan sobre esas filas cargadas. Racha, nivel, prioridades puntuables y días exitosos no consideran prioridades anteriores a la ventana de 180 días, por lo que son cifras históricas parciales. El XP y el nivel siguen derivados y pueden variar al cambiar o borrar tareas/prioridades; no son un libro mayor.
 
 **Consecuencia:** El Dashboard presenta conteos de tareas con fechas locales coherentes y gamificación reconstruible, sin persistir agregados ni incluir el conteo de Bandeja en «Pendientes».
+
+## ADR-028 — Estado y orden de las vistas del calendario
+
+**Estado:** Aprobada e implementada localmente en F5-T2.
+
+**Contexto:** Las vistas de mes, semana y día deben poder compartirse por URL y mostrar tareas y eventos en un orden predecible.
+
+**Decisión:** La vista y su fecha ancla se representan en la URL mediante `?vista=<mes|semana|dia>&fecha=YYYY-MM-DD`. La semana comienza el lunes y termina el domingo. Dentro de cada día, los elementos se ordenan por hora de inicio ascendente; los elementos sin hora van después, manteniendo un orden estable por tipo y título.
+
+**Consecuencia:** Navegar o compartir la URL conserva la vista y la fecha seleccionadas. Las tareas sin fecha quedan fuera del calendario y se consultan en Tareas.
