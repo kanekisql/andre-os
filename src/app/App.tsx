@@ -13,6 +13,7 @@ const DashboardPage = lazy(() => import("@/features/dashboard/DashboardPage").th
 const InboxPage = lazy(() => import("@/features/inbox/pages/InboxPage").then(module => ({ default: module.InboxPage })));
 const TasksPage = lazy(() => import("@/features/tasks/pages/TasksPage").then(module => ({ default: module.TasksPage })));
 const CalendarPage = lazy(() => import("@/features/calendar/CalendarPage").then(module => ({ default: module.CalendarPage })));
+const GoalsPage = lazy(() => import("@/features/goals/GoalsPage").then(module => ({ default: module.GoalsPage })));
 const PlaceholderPage = lazy(() => import("@/pages/PlaceholderPage").then(module => ({ default: module.PlaceholderPage })));
 const LoginPage = lazy(() => import("@/features/auth/pages/LoginPage").then(module => ({ default: module.LoginPage })));
 const ForgotPasswordPage = lazy(() => import("@/features/auth/pages/ForgotPasswordPage").then(module => ({ default: module.ForgotPasswordPage })));
@@ -36,10 +37,11 @@ export function App() {
           <Route element={<AppShell />}>
             <Route index element={<DashboardPage />} />
             {allNav
-              .filter(item => item.path !== "/" && item.path !== "/bandeja" && item.path !== "/tareas" && item.path !== "/calendario")
+              .filter(item => item.path !== "/" && item.path !== "/bandeja" && item.path !== "/tareas" && item.path !== "/calendario" && item.path !== "/objetivos")
               .map(item => <Route key={item.path} path={item.path.slice(1)} element={<PlaceholderPage item={item} />} />)}
             <Route path="tareas" element={<TasksPage />} />
             <Route path="calendario" element={<CalendarPage />} />
+            <Route path="objetivos" element={<GoalsPage />} />
             <Route path="bandeja" element={<InboxPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
