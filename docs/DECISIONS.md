@@ -242,3 +242,11 @@ El progreso no se almacena: si existen hitos se calcula su fracción de completa
 Lectura por membresía y escritura por autor siguen ADR-023. RLS, triggers `private`, permisos mínimos por columna y ausencia de grants `anon` se definen localmente y quedan por validar en base de prueba. Orden de migración: tasks → daily_priorities → calendar_events → goals.
 
 **Consecuencia:** El progreso puede cambiar con las tareas/hitos cargados y no deja registros históricos; una tarea sigue existiendo al borrar su objetivo. El objetivo no cambia de estado automáticamente. La UI de avisos y las pruebas manuales con dos cuentas quedan para F6-T3/T4 y después de aplicar la migración en un entorno autorizado.
+
+## ADR-031 — Pantalla y acciones de objetivos
+
+**Estado:** Aprobada e implementada localmente en F6-T2.
+
+**Decisión:** El filtro de estado se representa en `?estado=`; valores ausentes o inválidos se normalizan a `activos`. Completar, archivar y reabrir son acciones manuales; el progreso no cambia el estado del objetivo. Eliminar un objetivo borra sus hitos y desvincula sus tareas, que se conservan.
+
+**Consecuencia:** Los filtros se pueden compartir mediante URL, y las tareas conservan su historial al eliminar objetivos. Los hitos y vínculos se gestionarán en F6-T3.
