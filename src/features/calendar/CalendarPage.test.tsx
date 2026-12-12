@@ -348,4 +348,36 @@ describe("página del calendario", () => {
     await user.click(screen.getByRole("radio", { name: "Semana" }));
     expect(await screen.findByRole("checkbox")).toBeInTheDocument();
   });
+
+  it("calcula Mañana desde hoy para atrasadas y desde la fecha de una tarea futura", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const overdueId = "123e4567-e89b-42d3-a456-426614174021";
+    serverTasks = [task(overdueId, "2026-12-06", "todo", workspaceId, "Tarea atrasada")];
+    const overdue = renderCalendar("/calendario?vista=dia&fecha=2026-12-06");
+    await user.click(await screen.findByRole("button", { name: "Pasar Tarea atrasada a mañana" }));
+    await waitFor(() => expect(overdue.client.getQueryData<Task[]>(["tasks", workspaceId])?.find(item => item.id === overdueId)?.due_date).toBe("2026-12-09"));
+    overdue.unmount();
+
+    const futureId = "123e4567-e89b-42d3-a456-426614174022";
+    serverTasks = [task(futureId, "2026-12-10", "todo", workspaceId, "Tarea futura")];
+    const future = renderCalendar("/calendario?vista=dia&fecha=2026-12-10");
+    await user.click(await screen.findByRole("button", { name: "Pasar Tarea futura a mañana" }));
+    await waitFor(() => expect(future.client.getQueryData<Task[]>(["tasks", workspaceId])?.find(item => item.id === futureId)?.due_date).toBe("2026-12-11"));
+  });
+
+  it("calcula Siguiente lunes desde miércoles, lunes y domingo como lunes estrictamente posterior", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const cases = [
+      { id: "123e4567-e89b-42d3-a456-426614174023", date: "2026-12-09", expected: "2026-12-14", title: "Tarea del miércoles" },
+      { id: "123e4567-e89b-42d3-a456-426614174024", date: "2026-12-14", expected: "2026-12-21", title: "Tarea del lunes" },
+      { id: "123e4567-e89b-42d3-a456-426614174025", date: "2026-12-13", expected: "2026-12-14", title: "Tarea del domingo" },
+    ];
+    for (const testCase of cases) {
+      serverTasks = [task(testCase.id, testCase.date, "todo", workspaceId, testCase.title)];
+      const view = renderCalendar(`/calendario?vista=dia&fecha=${testCase.date}`);
+      await user.click(await screen.findByRole("button", { name: `Pasar ${testCase.title} al siguiente lunes` }));
+      await waitFor(() => expect(view.client.getQueryData<Task[]>(["tasks", workspaceId])?.find(item => item.id === testCase.id)?.due_date).toBe(testCase.expected));
+      view.unmount();
+    }
+  });
 });

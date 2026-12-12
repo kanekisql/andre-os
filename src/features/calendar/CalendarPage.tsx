@@ -9,7 +9,7 @@ import { MonthView } from "@/features/calendar/components/MonthView";
 import { OverdueTasksPanel } from "@/features/calendar/components/OverdueTasksPanel";
 import { WeekView } from "@/features/calendar/components/WeekView";
 import { useEvents } from "@/features/calendar/hooks/useEvents";
-import { dayTitle, goToday, groupItemsByDate, monthGrid, shiftAnchor, visibleRange, viewTitle, type CalendarView } from "@/features/calendar/lib/calendarGrid";
+import { dayTitle, goToday, groupItemsByDate, monthGrid, shiftAnchor, visibleRange, viewTitle, type CalendarItem, type CalendarView } from "@/features/calendar/lib/calendarGrid";
 import { weekDates } from "@/features/gamification/lib/localDates";
 import { useProfile } from "@/features/profile/hooks/useProfile";
 import { useCreateTask } from "@/features/tasks/hooks/useCreateTask";
@@ -126,9 +126,10 @@ export function CalendarPage() {
     }
   }
 
-  function rescheduleCalendarTask(item: import("@/features/calendar/lib/calendarGrid").CalendarItem, date: string, mode: "manual" | "tomorrow" | "nextMonday") {
-    const nextDate = mode === "tomorrow" ? addDays(item.date, 1)
-      : mode === "nextMonday" ? addDays(weekStart(item.date), 7)
+  function rescheduleCalendarTask(item: CalendarItem, date: string, mode: "manual" | "tomorrow" | "nextMonday") {
+    const dateBase = item.date < today ? today : item.date;
+    const nextDate = mode === "tomorrow" ? addDays(dateBase, 1)
+      : mode === "nextMonday" ? addDays(weekStart(dateBase), 7)
         : date;
     void updateTaskDate(item.id, nextDate);
   }
