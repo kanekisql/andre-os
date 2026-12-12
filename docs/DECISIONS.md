@@ -218,3 +218,11 @@ El historial de prioridades usado para racha, semana, nivel y XP cubre desde hoy
 **Decisión:** La vista y su fecha ancla se representan en la URL mediante `?vista=<mes|semana|dia>&fecha=YYYY-MM-DD`. La semana comienza el lunes y termina el domingo. Dentro de cada día, los elementos se ordenan por hora de inicio ascendente; los elementos sin hora van después, manteniendo un orden estable por tipo y título.
 
 **Consecuencia:** Navegar o compartir la URL conserva la vista y la fecha seleccionadas. Las tareas sin fecha quedan fuera del calendario y se consultan en Tareas.
+
+## ADR-029 — Gestión de eventos desde el calendario
+
+**Estado:** Aprobada e implementada localmente en F5-T4; conserva el modelo de un día de ADR-027.
+
+**Decisión:** Crear y editar eventos en un panel inline reutilizable. «Todo el día» está marcado por defecto y guarda horas nulas. La UI no distingue al autor ni anticipa permisos: RLS permite editar o borrar solo al autor; los errores del servicio se muestran en contexto.
+
+**Consecuencia:** La gestión mantiene el flujo en la vista actual sin modal complejo. Los eventos continúan siendo de un solo día, sin zona horaria, recurrencia ni intervalos entre fechas.

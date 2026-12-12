@@ -1,6 +1,6 @@
 # QA manual de Fase 5
 
-Checklist manual para F5-T2 y F5-T3. La migración `calendar_events` todavía no está aplicada en Supabase; sin esa tabla, el aviso de error de eventos es un estado esperado y las tareas deben seguir visibles. Las verificaciones remotas/RLS quedan pendientes de autorización y de un entorno de prueba.
+Checklist manual para F5-T2, F5-T3 y F5-T4. La migración `calendar_events` todavía no está aplicada en Supabase; sin esa tabla, el aviso de error de eventos es un estado esperado y las tareas deben seguir visibles. Las verificaciones remotas/RLS quedan pendientes de autorización y de un entorno de prueba.
 
 ## Calendario: mes, semana y día
 
@@ -24,6 +24,17 @@ Checklist manual para F5-T2 y F5-T3. La migración `calendar_events` todavía no
 - [ ] Crear tarea desde «Nueva tarea para este día»: verificar título obligatorio, fecha de vencimiento igual al día ancla, estado Pendiente y posición al final. Provocar error del servicio y confirmar el mensaje y que no queda una fila optimista residual.
 - [ ] En vista mes, confirmar que las tareas siguen siendo de solo lectura y que cada tarea vencida lleva icono y texto accesible. Las tareas sin fecha no aparecen en ninguna vista del calendario y permanecen en Tareas.
 - [ ] Repetir completar y reprogramar con la página Tareas/Kanban abierta; comprobar que ambas vistas comparten la caché del mismo workspace. Cambiar de workspace y comprobar que no se mezclan las filas.
+
+## Gestión de eventos (F5-T4)
+
+- [ ] Desde mes, semana y día, abrir «Nuevo evento» y confirmar que la fecha inicial coincide con el ancla. Comprobar foco inicial, Escape para cancelar, título/contador 200, descripción opcional/límite 2000 y errores asociados con `aria-describedby`.
+- [ ] Crear un evento de «Todo el día» (marcado por defecto) y otro con horas. Probar fecha irreal, título vacío, fin igual/anterior al inicio y fin sin inicio; confirmar foco en el primer error y que no se envía el formulario.
+- [ ] Enviar dos veces rápidamente y comprobar que se persiste un solo evento. Verificar que el evento aparece sin recarga en las vistas mes, semana y día correspondientes y que el cierre anuncia éxito.
+- [ ] En día y semana, editar título, descripción, fecha y horas. Confirmar que las horas se muestran como `HH:MM`, que mover fecha cambia el día visible y que marcar «Todo el día» guarda ambas horas nulas. En mes, abrir el día para editar.
+- [ ] Eliminar un evento: probar Cancelar, Escape, Confirmar, error del servicio y rollback; comprobar que el evento vuelve a la lista y el error queda visible si falla.
+- [ ] Provocar un error al crear/editar y comprobar que el formulario se conserva con el mensaje del servicio. Si `calendar_events` no está disponible, «Nuevo evento» debe informar «Los eventos no están disponibles todavía» y las tareas deben seguir visibles.
+- [ ] Repetir búsquedas con otro workspace y fechas fuera del rango visible; verificar que no se mezclan ni aparecen eventos fuera de rango. Cuando la tabla esté aplicada, probar con dos cuentas: ambas pueden leer según membresía, solo el autor puede editar/borrar y el error de permisos aparece sin que la UI intente identificar al autor.
+- [ ] Comprobar foco visible y uso con teclado, y revisar los controles con `prefers-reduced-motion: reduce`.
 
 ## Datos y límites
 
