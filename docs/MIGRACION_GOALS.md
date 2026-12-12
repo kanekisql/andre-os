@@ -21,7 +21,7 @@ Los triggers fijan `completed_at`, `archived_at` y `done_at` según el estado; t
 
 ## Verificación después de aplicar
 
-Aplicar solo en entorno autorizado y después de las tablas dependientes. Verificar ambas tablas, columnas, constraints, FK `ON DELETE SET NULL` y `CASCADE`, índice parcial `tasks_goal_id_idx`, índices de goals/hitos, seis políticas RLS, `relrowsecurity` y `relforcerowsecurity`, grants por columna y ausencia de grants a `anon`. Revisar que todas las funciones de `private` usan `set search_path = ''` y no son ejecutables por `public`, `anon` ni `authenticated`.
+Aplicar solo en entorno autorizado y después de las tablas dependientes. Verificar ambas tablas, columnas, constraints, FK `ON DELETE SET NULL` y `CASCADE`, índice parcial `tasks_goal_id_idx`, índices de goals/hitos, ocho políticas RLS, `relrowsecurity` y `relforcerowsecurity`, grants por columna y ausencia de grants a `anon`. Revisar que todas las funciones de `private` usan `set search_path = ''` y no son ejecutables por `public`, `anon` ni `authenticated`.
 
 Ejecutar `supabase/tests/goals_rls_manual.sql` únicamente en una base local desechable con dos usuarios A/B, espacios compartidos y separados. Debe verificar lectura por membresía; escritura y borrado por autor; rechazo de tareas/hitos entre workspaces; límites de texto/categoría/fechas; timestamps; cascada de hitos; `SET NULL` de `tasks.goal_id`; y falta de acceso anónimo. No ejecutar en producción ni usar Supabase remoto en F6-T1.
 

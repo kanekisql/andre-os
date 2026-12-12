@@ -1,5 +1,9 @@
 # WORKLOG — ANDRE OS
 
+## Fase 6
+
+- F6-T1 (2026-12-12): modelo local de objetivos e hitos; migración `20261209000001_goals.sql` y guion RLS manual preparados, NO APLICADOS. Categorías fijas por ausencia de catálogo en `docs/`/`src/`; progreso y avisos derivados localmente. Se añade `tasks.goal_id` opcional con validación de workspace y sincronización en la caché compartida. Verificación: typecheck aprobado; suite completa en serie, 53 archivos/347 pruebas aprobados; lint 0 errores y exactamente 9 avisos preexistentes de Auth; build correcto con 2446 módulos y 2 avisos Rollup de Zod; `git diff --check` limpio; UTF-8/mojibake sin hallazgos. Sin red ni ejecución de SQL. Riesgos, impacto y orden local en `docs/MIGRACION_GOALS.md`.
+
 ## Inicio de Fase 4
 
 - F4-T6b (2026-12-10): cierre local de Fase 4. Flujo completo del Dashboard con timeout de 20 s; suite completa aprobada dos veces (41 archivos/258 pruebas cada vez), typecheck y build correctos (2429 módulos, 2 avisos Rollup de Zod), lint con 0 errores y exactamente 9 avisos de Auth. `git diff --check` y UTF-8/mojibake correctos. Migraciones tasks y `daily_priorities` no aplicadas; checklist de dos cuentas y verificación remota de RLS quedan pendientes. Riesgos y checklist en `docs/QA_FASE4.md`; orden de migración en `docs/MIGRACION_DAILY_PRIORITIES.md`.

@@ -226,3 +226,19 @@ El historial de prioridades usado para racha, semana, nivel y XP cubre desde hoy
 **Decisión:** Crear y editar eventos en un panel inline reutilizable. «Todo el día» está marcado por defecto y guarda horas nulas. La UI no distingue al autor ni anticipa permisos: RLS permite editar o borrar solo al autor; los errores del servicio se muestran en contexto.
 
 **Consecuencia:** La gestión mantiene el flujo en la vista actual sin modal complejo. Los eventos continúan siendo de un solo día, sin zona horaria, recurrencia ni intervalos entre fechas.
+
+## ADR-030 — Modelo local de objetivos y progreso derivado
+
+**Estado:** Aprobada para F6-T1; migración local preparada, no aplicada.
+
+**Contexto:** Los objetivos necesitan organizar hitos y tareas sin duplicar el estado de las tareas, guardar agregados de progreso o atribuir permisos distintos a los establecidos para workspaces.
+
+**Decisión:** Un objetivo tiene título de 1–200 caracteres, descripción opcional de hasta 2000, categoría fija, `start_date` con fecha local del cliente por defecto, fecha objetivo nula o igual/posterior al inicio y estado `active`, `completed` o `archived`. Las categorías son Personal, Trabajo, Salud, Finanzas, Aprendizaje y Otro: no se encontró un catálogo en `docs/` ni `src/`, por eso se usa `text` con `CHECK`. Completar es una acción manual; hitos o tareas al 100 % no completan el objetivo.
+
+Cada hito pertenece a un objetivo y workspace, y conserva `done_at` derivado. Una tarea tiene `goal_id` nullable singular: representa cero o un objetivo de seguimiento estable; no se crea N:M porque vincular la misma tarea a varios objetivos requiere una regla de producto explícita. La FK usa `ON DELETE SET NULL` para conservar la tarea y un trigger `private` exige el mismo workspace. Los hitos se eliminan en cascada con su objetivo.
+
+El progreso no se almacena: si existen hitos se calcula su fracción de completados; en ausencia de hitos, usa la fracción de tareas vinculadas en `done`; sin elementos vale 0 %. La interfaz futura mostrará porcentaje y conteos completados/total. Recordatorios serán avisos derivados en cliente (vencido, próximo en siete días o sin avance), sin notificaciones push ni tabla propia.
+
+Lectura por membresía y escritura por autor siguen ADR-023. RLS, triggers `private`, permisos mínimos por columna y ausencia de grants `anon` se definen localmente y quedan por validar en base de prueba. Orden de migración: tasks → daily_priorities → calendar_events → goals.
+
+**Consecuencia:** El progreso puede cambiar con las tareas/hitos cargados y no deja registros históricos; una tarea sigue existiendo al borrar su objetivo. El objetivo no cambia de estado automáticamente. La UI de avisos y las pruebas manuales con dos cuentas quedan para F6-T3/T4 y después de aplicar la migración en un entorno autorizado.
