@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { CalendarPlus, ChevronLeft, ChevronRight } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
@@ -86,9 +86,9 @@ export function CalendarPage() {
   const range = visibleRange(view, anchor);
   const tasksQuery = useTasks(workspaceId);
   const eventsQuery = useEvents(workspaceId, range.from, range.to);
-  const allTasks = tasksQuery.data ?? [];
-  const tasks = allTasks.filter(task => task.due_date !== null && task.due_date >= range.from && task.due_date <= range.to);
-  const itemsByDate = groupItemsByDate(tasks, eventsQuery.data ?? [], today);
+  const allTasks = useMemo(() => tasksQuery.data ?? [], [tasksQuery.data]);
+  const tasks = useMemo(() => allTasks.filter(task => task.due_date !== null && task.due_date >= range.from && task.due_date <= range.to), [allTasks, range.from, range.to]);
+  const itemsByDate = useMemo(() => groupItemsByDate(tasks, eventsQuery.data ?? [], today), [tasks, eventsQuery.data, today]);
   const overdueTasks = allTasks.filter(task => task.status !== "done" && task.due_date !== null && task.due_date < today);
   const showOverdue = (view === "dia" && anchor === today) || (view === "semana" && weekDates(anchor).includes(today));
 
