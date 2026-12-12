@@ -14,6 +14,7 @@ export interface Task {
   completed_at: string | null;
   position: number;
   source_inbox_item_id: string | null;
+  goal_id?: string | null;
   created_at: string;
   updated_at: string;
 }

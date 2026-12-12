@@ -93,6 +93,18 @@ describe("mutaciones optimistas de tareas", () => {
     await waitFor(() => expect(client.getQueryData<Task[]>(key)?.[0].completed_at).toBeNull());
   });
 
+  it("vincula y desvincula una tarea con goal_id y actualiza la caché compartida", async () => {
+    const goalId = "123e4567-e89b-42d3-a456-426614174099";
+    mocked.updateTask.mockResolvedValue({ ...row, goal_id: goalId });
+    const { client, hook, key } = harness();
+    await act(async () => { await hook.result.current.update.mutateAsync({ id: row.id, goalId }); });
+    expect(client.getQueryData<Task[]>(key)?.[0].goal_id).toBe(goalId);
+    expect(mocked.updateTask).toHaveBeenCalledWith({ id: row.id, goalId });
+    mocked.updateTask.mockResolvedValue({ ...row, goal_id: null });
+    await act(async () => { await hook.result.current.update.mutateAsync({ id: row.id, goalId: null }); });
+    expect(client.getQueryData<Task[]>(key)?.[0].goal_id).toBeNull();
+  });
+
   it("invalida prioridades al completar una tarea y al eliminarla", async () => {
     const doneTask = { ...row, status: "done" as const, completed_at: "2026-12-08T12:00:00Z" };
     mocked.moveTask.mockResolvedValue(doneTask);

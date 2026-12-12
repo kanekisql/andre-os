@@ -7,7 +7,7 @@ import { taskService, taskColumns } from "@/features/tasks/services/taskService"
 const workspaceId = "123e4567-e89b-42d3-a456-426614174000";
 const taskRow = {
   id: "task-id", workspace_id: workspaceId, title: "Tarea", description: null, status: "todo", priority: "medium",
-  due_date: null, completed_at: null, position: 1024, source_inbox_item_id: null,
+  due_date: null, completed_at: null, position: 1024, source_inbox_item_id: null, goal_id: null,
   created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
 };
 let result: { data: unknown; error: unknown };
@@ -43,7 +43,7 @@ describe("servicio de tareas", () => {
     await taskService.createTask({ workspaceId, title: " Tarea ", position: 123 });
     expect(query.insert).toHaveBeenCalledWith({
       workspace_id: workspaceId, title: "Tarea", description: null, status: "todo", priority: "medium",
-      due_date: null, position: 123, source_inbox_item_id: null,
+      due_date: null, position: 123, source_inbox_item_id: null, goal_id: null,
     });
     const inserted = calls.find(([name]) => name === "insert")?.[1][0] as Record<string, unknown>;
     expect(inserted).not.toHaveProperty("created_by");
@@ -64,6 +64,14 @@ describe("servicio de tareas", () => {
     await taskService.updateTask({ id: workspaceId, title: " Nuevo ", description: " texto ", priority: "high", dueDate: null });
     expect(query.update).toHaveBeenCalledWith({ title: "Nuevo", description: "texto", priority: "high", due_date: null });
     expect(query.eq).toHaveBeenCalledWith("id", workspaceId);
+  });
+  it("crea y vincula tareas con goal_id nullable usando la capa existente", async () => {
+    const query = setup();
+    const goalId = "123e4567-e89b-42d3-a456-426614174001";
+    await taskService.createTask({ workspaceId, title: "Vinculada", goalId });
+    expect(query.insert).toHaveBeenCalledWith(expect.objectContaining({ goal_id: goalId }));
+    await taskService.updateTask({ id: workspaceId, goalId: null });
+    expect(query.update).toHaveBeenCalledWith({ goal_id: null });
   });
   it("mueve solo status y position", async () => {
     const query = setup();

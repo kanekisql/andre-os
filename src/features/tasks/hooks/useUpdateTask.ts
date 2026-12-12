@@ -17,6 +17,7 @@ export function useUpdateTask(workspaceId: string) {
         ...(input.description !== undefined ? { description: input.description?.trim() || null } : {}),
         ...(input.priority !== undefined ? { priority: input.priority } : {}),
         ...(input.dueDate !== undefined ? { due_date: input.dueDate } : {}),
+        ...(input.goalId !== undefined ? { goal_id: input.goalId } : {}),
       } : task));
       return { previous };
     },

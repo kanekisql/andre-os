@@ -26,6 +26,7 @@ export const createTaskSchema = z.object({
   dueDate: dueDate.optional(),
   position: position.optional(),
   sourceInboxItemId: uuid("La idea").nullable().optional(),
+  goalId: uuid("El objetivo").nullable().optional(),
 });
 export type CreateTaskInput = z.input<typeof createTaskSchema>;
 export type ParsedCreateTaskInput = z.output<typeof createTaskSchema>;
@@ -36,6 +37,7 @@ export const updateTaskSchema = z.object({
   description: optionalDescription,
   priority: z.enum(TASK_PRIORITIES).optional(),
   dueDate: dueDate.optional(),
+  goalId: uuid("El objetivo").nullable().optional(),
 }).refine(value => Object.keys(value).some(key => key !== "id"), "Indica al menos un cambio.");
 export type UpdateTaskInput = z.input<typeof updateTaskSchema>;
 export type ParsedUpdateTaskInput = z.output<typeof updateTaskSchema>;

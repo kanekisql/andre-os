@@ -19,6 +19,7 @@ export function useCreateTask(workspaceId: string) {
         id: crypto.randomUUID(), workspace_id: parsed.workspaceId, title: parsed.title,
         description: parsed.description ?? null, status: parsed.status, priority: parsed.priority,
         due_date: parsed.dueDate ?? null, completed_at: parsed.status === "done" ? now : null,
+        goal_id: parsed.goalId ?? null,
         position: parsed.position ?? ((sameColumn.reduce((max, task) => Math.max(max, task.position), 0)) + POSITION_STEP),
         source_inbox_item_id: parsed.sourceInboxItemId ?? null, created_at: now, updated_at: now,
       };

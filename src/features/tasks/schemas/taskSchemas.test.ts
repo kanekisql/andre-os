@@ -32,4 +32,10 @@ describe("schemas de tareas", () => {
     expect(updateTaskSchema.safeParse({ id: workspaceId }).success).toBe(false);
     expect(updateTaskSchema.safeParse({ id: workspaceId, dueDate: null }).success).toBe(true);
   });
+  it("acepta goalId opcional o nulo sin cambiar tareas existentes", () => {
+    expect(createTaskSchema.safeParse({ workspaceId, title: "Sin objetivo" }).success).toBe(true);
+    expect(createTaskSchema.safeParse({ workspaceId, title: "Con objetivo", goalId: sourceInboxItemId }).success).toBe(true);
+    expect(createTaskSchema.safeParse({ workspaceId, title: "Desvincular", goalId: null }).success).toBe(true);
+    expect(updateTaskSchema.safeParse({ id: workspaceId, goalId: null }).success).toBe(true);
+  });
 });
