@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/Button";
-import { CalendarItemRow } from "@/features/calendar/components/CalendarItemRow";
+import { CalendarItemRow, type CalendarEventRowActions } from "@/features/calendar/components/CalendarItemRow";
 import { dayTitle, type CalendarItem } from "@/features/calendar/lib/calendarGrid";
 
 interface WeekViewProps {
@@ -9,9 +9,10 @@ interface WeekViewProps {
   onSelectDate: (date: string) => void;
   onToggleTask: (item: CalendarItem) => void;
   busyTaskId: string | null;
+  eventActions: CalendarEventRowActions;
 }
 
-export function WeekView({ dates, today, itemsByDate, onSelectDate, onToggleTask, busyTaskId }: WeekViewProps) {
+export function WeekView({ dates, today, itemsByDate, onSelectDate, onToggleTask, busyTaskId, eventActions }: WeekViewProps) {
   return (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-7" aria-label="Días de la semana">
       {dates.map(date => {
@@ -22,7 +23,7 @@ export function WeekView({ dates, today, itemsByDate, onSelectDate, onToggleTask
               <span className="grid text-left"><span className="text-xs font-medium text-muted">{dayTitle(date).split(" ")[0]}</span><span className="text-base font-semibold text-ink">{Number(date.slice(8, 10))}</span></span>
             </Button>
             {items.length ? (
-              <ul className="grid gap-1">{items.map(item => <li key={`${item.kind}-${item.id}`}><CalendarItemRow item={item} onToggleTask={onToggleTask} busy={busyTaskId === item.id} /></li>)}</ul>
+              <ul className="grid gap-1">{items.map(item => <li key={`${item.kind}-${item.id}`}><CalendarItemRow item={item} onToggleTask={onToggleTask} eventActions={eventActions} busy={busyTaskId === item.id} /></li>)}</ul>
             ) : <p className="text-xs text-muted">Sin elementos</p>}
           </section>
         );

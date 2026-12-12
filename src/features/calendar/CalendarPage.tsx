@@ -1,14 +1,19 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarPlus, ChevronLeft, ChevronRight } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button, FormError, Spinner } from "@/components/ui";
 import { DayView } from "@/features/calendar/components/DayView";
+import { EventForm } from "@/features/calendar/components/EventForm";
 import { MonthView } from "@/features/calendar/components/MonthView";
 import { OverdueTasksPanel } from "@/features/calendar/components/OverdueTasksPanel";
 import { WeekView } from "@/features/calendar/components/WeekView";
+import type { CalendarEventRowActions } from "@/features/calendar/components/CalendarItemRow";
+import { useCreateEvent } from "@/features/calendar/hooks/useCreateEvent";
+import { useDeleteEvent } from "@/features/calendar/hooks/useDeleteEvent";
 import { useEvents } from "@/features/calendar/hooks/useEvents";
+import { useUpdateEvent } from "@/features/calendar/hooks/useUpdateEvent";
 import { dayTitle, goToday, groupItemsByDate, monthGrid, shiftAnchor, visibleRange, viewTitle, type CalendarItem, type CalendarView } from "@/features/calendar/lib/calendarGrid";
 import { weekDates } from "@/features/gamification/lib/localDates";
 import { useProfile } from "@/features/profile/hooks/useProfile";
@@ -22,6 +27,8 @@ import { createTaskSchema, isRealDate, updateTaskSchema } from "@/features/tasks
 import type { Task, TaskStatus } from "@/features/tasks/types";
 import { addDays, weekStart } from "@/features/gamification/lib/localDates";
 import { getTodayISO } from "@/lib/date";
+import type { CalendarEvent } from "@/features/calendar/types";
+import type { CreateEventFields } from "@/features/calendar/schemas/eventSchemas";
 
 const views: Array<{ value: CalendarView; label: string }> = [
   { value: "mes", label: "Mes" }, { value: "semana", label: "Semana" }, { value: "dia", label: "Día" },
@@ -45,6 +52,14 @@ export function CalendarPage() {
   const [taskActionError, setTaskActionError] = useState<string | null>(null);
   const [createTaskError, setCreateTaskError] = useState<string | null>(null);
   const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
+  const [eventFormOpen, setEventFormOpen] = useState(false);
+  const [editingEvent, setEditingEvent] = useState<CalendarEvent | null>(null);
+  const [eventFormError, setEventFormError] = useState<string | null>(null);
+  const [eventUnavailableNotice, setEventUnavailableNotice] = useState(false);
+  const [eventStatus, setEventStatus] = useState("");
+  const [confirmingEventDeleteId, setConfirmingEventDeleteId] = useState<string | null>(null);
+  const [pendingDeleteEventId, setPendingDeleteEventId] = useState<string | null>(null);
+  const [eventDeleteError, setEventDeleteError] = useState<{ id: string; message: string } | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const profile = useProfile();
@@ -65,6 +80,9 @@ export function CalendarPage() {
   const createTask = useCreateTask(workspaceId);
   const updateTask = useUpdateTask(workspaceId);
   const moveTask = useMoveTask(workspaceId);
+  const createEvent = useCreateEvent(workspaceId);
+  const updateEvent = useUpdateEvent(workspaceId);
+  const deleteEvent = useDeleteEvent(workspaceId);
   const range = visibleRange(view, anchor);
   const tasksQuery = useTasks(workspaceId);
   const eventsQuery = useEvents(workspaceId, range.from, range.to);
@@ -78,7 +96,10 @@ export function CalendarPage() {
     setSearchParams({ vista: nextView, fecha: nextAnchor });
   };
   const retryTasks = () => { void queryClient.invalidateQueries({ queryKey: ["tasks", workspaceId] }); };
-  const retryEvents = () => { void queryClient.invalidateQueries({ queryKey: ["events", workspaceId] }); };
+  const retryEvents = () => {
+    setEventUnavailableNotice(false);
+    void queryClient.invalidateQueries({ queryKey: ["events", workspaceId] });
+  };
 
   function resetTaskError() {
     setTaskActionError(null);
@@ -154,6 +175,79 @@ export function CalendarPage() {
     void updateTaskDate(task.id, today);
   }
 
+  function openNewEvent() {
+    setEventStatus("");
+    setEventFormError(null);
+    setEventUnavailableNotice(false);
+    setConfirmingEventDeleteId(null);
+    if (eventsQuery.isError) {
+      setEventUnavailableNotice(true);
+      setEventFormOpen(false);
+      return;
+    }
+    setEditingEvent(null);
+    setEventFormOpen(true);
+  }
+
+  function openEditEvent(item: CalendarItem) {
+    if (item.kind !== "event") return;
+    const event = eventsQuery.data?.find(current => current.id === item.id);
+    if (!event) return;
+    setEventStatus("");
+    setEventFormError(null);
+    setEventUnavailableNotice(false);
+    setConfirmingEventDeleteId(null);
+    setEditingEvent(event);
+    setEventFormOpen(true);
+  }
+
+  async function saveCalendarEvent(values: CreateEventFields) {
+    setEventFormError(null);
+    setEventStatus("");
+    try {
+      if (editingEvent) await updateEvent.mutateAsync({ id: editingEvent.id, ...values });
+      else await createEvent.mutateAsync(values);
+      setEventFormOpen(false);
+      setEditingEvent(null);
+      setEventStatus(editingEvent ? "Evento actualizado." : "Evento creado.");
+    } catch (error) {
+      setEventFormError(error instanceof Error ? error.message : "No se pudo guardar el evento.");
+      throw error;
+    }
+  }
+
+  async function confirmDeleteEvent(item: CalendarItem) {
+    if (item.kind !== "event") return;
+    setEventDeleteError(null);
+    setEventStatus("");
+    setPendingDeleteEventId(item.id);
+    try {
+      await deleteEvent.mutateAsync(item.id);
+      setConfirmingEventDeleteId(null);
+      setEventStatus("Evento eliminado.");
+    } catch (error) {
+      setEventDeleteError({ id: item.id, message: error instanceof Error ? error.message : "No se pudo eliminar el evento." });
+    } finally {
+      setPendingDeleteEventId(null);
+    }
+  }
+
+  const eventActions: CalendarEventRowActions = {
+    disabled: eventsQuery.isPending,
+    confirmingId: confirmingEventDeleteId,
+    pendingDeleteId: pendingDeleteEventId,
+    deleteError: eventDeleteError,
+    onEdit: openEditEvent,
+    onRequestDelete: item => {
+      if (item.kind !== "event") return;
+      setEventFormOpen(false);
+      setEventDeleteError(null);
+      setConfirmingEventDeleteId(item.id);
+    },
+    onConfirmDelete: item => { void confirmDeleteEvent(item); },
+    onCancelDelete: () => setConfirmingEventDeleteId(null),
+  };
+
   if (profile.isPending) return <Spinner label="Cargando tu perfil" />;
   if (profile.isError || !workspaceId) {
     return (
@@ -184,10 +278,13 @@ export function CalendarPage() {
         title={viewTitle(view, anchor)}
         description="Calendario de tareas y eventos."
         actions={(
-          <div className="flex items-center gap-1" aria-label="Navegación de fechas">
-            <Button variant="ghost" size="sm" aria-label="Anterior" onClick={() => move(-1)}><ChevronLeft className="size-4" aria-hidden="true" /><span className="sr-only">Anterior</span></Button>
-            <Button variant="secondary" size="sm" onClick={() => setLocation(view, goToday(today))}>Hoy</Button>
-            <Button variant="ghost" size="sm" aria-label="Siguiente" onClick={() => move(1)}><ChevronRight className="size-4" aria-hidden="true" /><span className="sr-only">Siguiente</span></Button>
+          <div className="flex flex-wrap items-center gap-1">
+            <Button variant="secondary" size="sm" disabled={eventsQuery.isPending || createEvent.isPending || updateEvent.isPending} onClick={openNewEvent}><CalendarPlus className="size-4" aria-hidden="true" />Nuevo evento</Button>
+            <div className="flex items-center gap-1" aria-label="Navegación de fechas">
+              <Button variant="ghost" size="sm" aria-label="Anterior" onClick={() => move(-1)}><ChevronLeft className="size-4" aria-hidden="true" /><span className="sr-only">Anterior</span></Button>
+              <Button variant="secondary" size="sm" onClick={() => setLocation(view, goToday(today))}>Hoy</Button>
+              <Button variant="ghost" size="sm" aria-label="Siguiente" onClick={() => move(1)}><ChevronRight className="size-4" aria-hidden="true" /><span className="sr-only">Siguiente</span></Button>
+            </div>
           </div>
         )}
       />
@@ -223,6 +320,9 @@ export function CalendarPage() {
           <Button variant="secondary" size="sm" onClick={retryEvents}>Reintentar eventos</Button>
         </div>
       )}
+      {eventUnavailableNotice && <p role="status" aria-live="polite" className="text-sm text-muted">Los eventos no están disponibles todavía.</p>}
+      {eventStatus && <p role="status" aria-live="polite" className="text-sm text-brand">{eventStatus}</p>}
+      {eventFormOpen && <EventForm key={editingEvent?.id ?? "new-event"} initialDate={anchor} initialEvent={editingEvent ?? undefined} pending={createEvent.isPending || updateEvent.isPending} error={eventFormError} onSave={saveCalendarEvent} onCancel={() => { setEventFormOpen(false); setEditingEvent(null); setEventFormError(null); }} />}
       {taskActionError && <p className="text-sm text-danger" role="alert">{taskActionError}</p>}
       {(tasksQuery.isFetching || eventsQuery.isFetching) && !tasksQuery.isPending && !eventsQuery.isPending && (
         <p role="status" className="text-xs text-muted">Actualizando calendario…</p>
@@ -230,8 +330,8 @@ export function CalendarPage() {
 
       {showOverdue && <OverdueTasksPanel tasks={overdueTasks} onComplete={task => { void toggleCalendarTask(task.id); }} onToday={markOverdueToday} busyTaskId={busyTaskId} />}
       {view === "mes" && <MonthView anchor={anchor} weeks={monthGrid(anchor, today)} itemsByDate={itemsByDate} onSelectDate={selectDate} />}
-      {view === "semana" && <WeekView dates={weekDates(anchor)} today={today} itemsByDate={itemsByDate} onSelectDate={selectDate} onToggleTask={item => { void toggleCalendarTask(item.id); }} busyTaskId={busyTaskId} />}
-      {view === "dia" && <DayView date={anchor} items={itemsByDate.get(anchor) ?? []} onToggleTask={item => { void toggleCalendarTask(item.id); }} onRescheduleTask={rescheduleCalendarTask} busyTaskId={busyTaskId} onCreateTask={createCalendarTask} createError={createTaskError} createPending={createTask.isPending} />}
+      {view === "semana" && <WeekView dates={weekDates(anchor)} today={today} itemsByDate={itemsByDate} onSelectDate={selectDate} onToggleTask={item => { void toggleCalendarTask(item.id); }} busyTaskId={busyTaskId} eventActions={eventActions} />}
+      {view === "dia" && <DayView date={anchor} items={itemsByDate.get(anchor) ?? []} onToggleTask={item => { void toggleCalendarTask(item.id); }} onRescheduleTask={rescheduleCalendarTask} busyTaskId={busyTaskId} onCreateTask={createCalendarTask} createError={createTaskError} createPending={createTask.isPending} eventActions={eventActions} />}
     </div>
   );
 }

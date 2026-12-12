@@ -1,20 +1,40 @@
-import { AlertTriangle, CalendarDays, CheckSquare } from "lucide-react";
+import { useEffect } from "react";
+import { AlertTriangle, CalendarDays, CheckSquare, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import type { CalendarItem } from "@/features/calendar/lib/calendarGrid";
 
 type RescheduleMode = "manual" | "tomorrow" | "nextMonday";
+
+export interface CalendarEventRowActions {
+  disabled: boolean;
+  confirmingId: string | null;
+  pendingDeleteId: string | null;
+  deleteError: { id: string; message: string } | null;
+  onEdit: (item: CalendarItem) => void;
+  onRequestDelete: (item: CalendarItem) => void;
+  onConfirmDelete: (item: CalendarItem) => void;
+  onCancelDelete: () => void;
+}
 
 interface CalendarItemRowProps {
   item: CalendarItem;
   compact?: boolean;
   onToggleTask?: (item: CalendarItem) => void;
   onRescheduleTask?: (item: CalendarItem, date: string, mode: RescheduleMode) => void;
+  eventActions?: CalendarEventRowActions;
   busy?: boolean;
 }
 
-export function CalendarItemRow({ item, compact = false, onToggleTask, onRescheduleTask, busy = false }: CalendarItemRowProps) {
+export function CalendarItemRow({ item, compact = false, onToggleTask, onRescheduleTask, eventActions, busy = false }: CalendarItemRowProps) {
   const isDone = item.kind === "task" && item.status === "done";
+  const isConfirmingDelete = item.kind === "event" && eventActions?.confirmingId === item.id;
+  const deleteError = item.kind === "event" && eventActions?.deleteError?.id === item.id ? eventActions.deleteError.message : null;
   const Icon = item.kind === "task" ? CheckSquare : CalendarDays;
+
+  useEffect(() => {
+    if (isConfirmingDelete) document.getElementById(`event-delete-cancel-${item.id}`)?.focus();
+  }, [isConfirmingDelete, item.id]);
+
   return (
     <div className={`grid min-w-0 gap-1 rounded-md px-1.5 py-1 text-left text-xs ${
       item.kind === "task" ? "bg-surface-2 text-ink" : "bg-brand/10 text-brand"
@@ -43,6 +63,27 @@ export function CalendarItemRow({ item, compact = false, onToggleTask, onResched
           </div>
         </div>
       )}
+      {item.kind === "event" && eventActions && !isConfirmingDelete && (
+        <div className="flex flex-wrap gap-1">
+          <Button variant="ghost" size="sm" className="h-7 px-1.5 text-[10px] motion-reduce:transition-none" disabled={eventActions.disabled} onClick={() => eventActions.onEdit(item)} aria-label={`Editar ${item.title}`}><Pencil className="size-3" aria-hidden="true" />Editar</Button>
+          <Button variant="ghost" size="sm" className="h-7 px-1.5 text-[10px] motion-reduce:transition-none" disabled={eventActions.disabled} onClick={() => eventActions.onRequestDelete(item)} aria-label={`Eliminar ${item.title}`}><Trash2 className="size-3" aria-hidden="true" />Eliminar</Button>
+        </div>
+      )}
+      {item.kind === "event" && eventActions && isConfirmingDelete && (
+        <div className="grid gap-2 rounded-lg border border-line bg-surface p-2" role="group" aria-label={`Confirmar eliminación de ${item.title}`} onKeyDown={event => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            eventActions.onCancelDelete();
+          }
+        }}>
+          <p className="text-xs text-ink">¿Eliminar este evento?</p>
+          <div className="flex gap-1">
+            <Button id={`event-delete-cancel-${item.id}`} variant="secondary" size="sm" className="h-7 px-2 text-[10px] motion-reduce:transition-none" disabled={eventActions.pendingDeleteId === item.id} onClick={eventActions.onCancelDelete}>Cancelar</Button>
+            <Button variant="primary" size="sm" className="h-7 px-2 text-[10px] motion-reduce:transition-none" disabled={eventActions.pendingDeleteId === item.id} onClick={() => eventActions.onConfirmDelete(item)}>{eventActions.pendingDeleteId === item.id ? "Eliminando…" : "Confirmar"}</Button>
+          </div>
+        </div>
+      )}
+      {deleteError && <p role="alert" className="text-xs text-danger">{deleteError}</p>}
     </div>
   );
 }
