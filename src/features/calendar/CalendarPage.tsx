@@ -1,4 +1,4 @@
-import { useEffect, type KeyboardEvent } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
@@ -6,14 +6,22 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { Button, FormError, Spinner } from "@/components/ui";
 import { DayView } from "@/features/calendar/components/DayView";
 import { MonthView } from "@/features/calendar/components/MonthView";
+import { OverdueTasksPanel } from "@/features/calendar/components/OverdueTasksPanel";
 import { WeekView } from "@/features/calendar/components/WeekView";
 import { useEvents } from "@/features/calendar/hooks/useEvents";
 import { dayTitle, goToday, groupItemsByDate, monthGrid, shiftAnchor, visibleRange, viewTitle, type CalendarView } from "@/features/calendar/lib/calendarGrid";
 import { weekDates } from "@/features/gamification/lib/localDates";
 import { useProfile } from "@/features/profile/hooks/useProfile";
+import { useCreateTask } from "@/features/tasks/hooks/useCreateTask";
+import { useMoveTask } from "@/features/tasks/hooks/useMoveTask";
 import { useTasks } from "@/features/tasks/hooks/useTasks";
+import { useUpdateTask } from "@/features/tasks/hooks/useUpdateTask";
+import { planColumnMove } from "@/features/tasks/lib/taskDrop";
+import { POSITION_STEP } from "@/features/tasks/lib/taskPosition";
+import { createTaskSchema, isRealDate, updateTaskSchema } from "@/features/tasks/schemas/taskSchemas";
+import type { Task, TaskStatus } from "@/features/tasks/types";
+import { addDays, weekStart } from "@/features/gamification/lib/localDates";
 import { getTodayISO } from "@/lib/date";
-import { isRealDate } from "@/features/tasks/schemas/taskSchemas";
 
 const views: Array<{ value: CalendarView; label: string }> = [
   { value: "mes", label: "Mes" }, { value: "semana", label: "Semana" }, { value: "dia", label: "Día" },
@@ -34,6 +42,9 @@ function CalendarSkeleton() {
 }
 
 export function CalendarPage() {
+  const [taskActionError, setTaskActionError] = useState<string | null>(null);
+  const [createTaskError, setCreateTaskError] = useState<string | null>(null);
+  const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const profile = useProfile();
@@ -51,17 +62,96 @@ export function CalendarPage() {
   }, [anchor, searchParams, setSearchParams, view]);
 
   const workspaceId = profile.data?.default_workspace_id ?? "";
+  const createTask = useCreateTask(workspaceId);
+  const updateTask = useUpdateTask(workspaceId);
+  const moveTask = useMoveTask(workspaceId);
   const range = visibleRange(view, anchor);
   const tasksQuery = useTasks(workspaceId);
   const eventsQuery = useEvents(workspaceId, range.from, range.to);
-  const tasks = (tasksQuery.data ?? []).filter(task => task.due_date !== null && task.due_date >= range.from && task.due_date <= range.to);
+  const allTasks = tasksQuery.data ?? [];
+  const tasks = allTasks.filter(task => task.due_date !== null && task.due_date >= range.from && task.due_date <= range.to);
   const itemsByDate = groupItemsByDate(tasks, eventsQuery.data ?? [], today);
+  const overdueTasks = allTasks.filter(task => task.status !== "done" && task.due_date !== null && task.due_date < today);
+  const showOverdue = (view === "dia" && anchor === today) || (view === "semana" && weekDates(anchor).includes(today));
 
   const setLocation = (nextView: CalendarView, nextAnchor: string) => {
     setSearchParams({ vista: nextView, fecha: nextAnchor });
   };
   const retryTasks = () => { void queryClient.invalidateQueries({ queryKey: ["tasks", workspaceId] }); };
   const retryEvents = () => { void queryClient.invalidateQueries({ queryKey: ["events", workspaceId] }); };
+
+  function resetTaskError() {
+    setTaskActionError(null);
+    setCreateTaskError(null);
+    moveTask.reset();
+    updateTask.reset();
+    createTask.reset();
+  }
+
+  async function moveTaskStatus(task: Task, status: TaskStatus) {
+    const currentTasks = queryClient.getQueryData<Task[]>(["tasks", workspaceId]) ?? allTasks;
+    const targetIndex = currentTasks.filter(current => current.status === status).length;
+    const moves = planColumnMove({ tasks: currentTasks, movingId: task.id, toStatus: status, targetIndex });
+    for (const input of moves) await moveTask.mutateAsync(input);
+  }
+
+  async function toggleCalendarTask(id: string) {
+    resetTaskError();
+    const task = (queryClient.getQueryData<Task[]>(["tasks", workspaceId]) ?? allTasks).find(current => current.id === id);
+    if (!task) return;
+    setBusyTaskId(id);
+    try {
+      await moveTaskStatus(task, task.status === "done" ? "todo" : "done");
+    } catch (error) {
+      setTaskActionError(error instanceof Error ? error.message : "No se pudo actualizar la tarea.");
+    } finally {
+      setBusyTaskId(null);
+    }
+  }
+
+  async function updateTaskDate(id: string, date: string) {
+    resetTaskError();
+    const parsed = updateTaskSchema.safeParse({ id, dueDate: date });
+    if (!parsed.success) {
+      setTaskActionError(parsed.error.issues[0]?.message ?? "Ingresa una fecha válida.");
+      return;
+    }
+    setBusyTaskId(id);
+    try {
+      await updateTask.mutateAsync(parsed.data);
+    } catch (error) {
+      setTaskActionError(error instanceof Error ? error.message : "No se pudo reprogramar la tarea.");
+    } finally {
+      setBusyTaskId(null);
+    }
+  }
+
+  function rescheduleCalendarTask(item: import("@/features/calendar/lib/calendarGrid").CalendarItem, date: string, mode: "manual" | "tomorrow" | "nextMonday") {
+    const nextDate = mode === "tomorrow" ? addDays(item.date, 1)
+      : mode === "nextMonday" ? addDays(weekStart(item.date), 7)
+        : date;
+    void updateTaskDate(item.id, nextDate);
+  }
+
+  async function createCalendarTask(title: string) {
+    resetTaskError();
+    const lastPosition = allTasks.filter(task => task.status === "todo").reduce((max, task) => Math.max(max, task.position), 0);
+    const parsed = createTaskSchema.safeParse({ workspaceId, title, status: "todo", priority: "medium", dueDate: anchor, position: lastPosition + POSITION_STEP });
+    if (!parsed.success) {
+      setCreateTaskError(parsed.error.issues[0]?.message ?? "No se pudo validar la tarea.");
+      throw new Error("Validación de tarea fallida.");
+    }
+    try {
+      await createTask.mutateAsync(parsed.data);
+    } catch (error) {
+      setCreateTaskError(error instanceof Error ? error.message : "No se pudo crear la tarea.");
+      throw error;
+    }
+  }
+
+  function markOverdueToday(task: Task) {
+    void updateTaskDate(task.id, today);
+  }
 
   if (profile.isPending) return <Spinner label="Cargando tu perfil" />;
   if (profile.isError || !workspaceId) {
@@ -132,13 +222,15 @@ export function CalendarPage() {
           <Button variant="secondary" size="sm" onClick={retryEvents}>Reintentar eventos</Button>
         </div>
       )}
+      {taskActionError && <p className="text-sm text-danger" role="alert">{taskActionError}</p>}
       {(tasksQuery.isFetching || eventsQuery.isFetching) && !tasksQuery.isPending && !eventsQuery.isPending && (
         <p role="status" className="text-xs text-muted">Actualizando calendario…</p>
       )}
 
+      {showOverdue && <OverdueTasksPanel tasks={overdueTasks} onComplete={task => { void toggleCalendarTask(task.id); }} onToday={markOverdueToday} busyTaskId={busyTaskId} />}
       {view === "mes" && <MonthView anchor={anchor} weeks={monthGrid(anchor, today)} itemsByDate={itemsByDate} onSelectDate={selectDate} />}
-      {view === "semana" && <WeekView dates={weekDates(anchor)} today={today} itemsByDate={itemsByDate} onSelectDate={selectDate} />}
-      {view === "dia" && <DayView date={anchor} items={itemsByDate.get(anchor) ?? []} />}
+      {view === "semana" && <WeekView dates={weekDates(anchor)} today={today} itemsByDate={itemsByDate} onSelectDate={selectDate} onToggleTask={item => { void toggleCalendarTask(item.id); }} busyTaskId={busyTaskId} />}
+      {view === "dia" && <DayView date={anchor} items={itemsByDate.get(anchor) ?? []} onToggleTask={item => { void toggleCalendarTask(item.id); }} onRescheduleTask={rescheduleCalendarTask} busyTaskId={busyTaskId} onCreateTask={createCalendarTask} createError={createTaskError} createPending={createTask.isPending} />}
     </div>
   );
 }
