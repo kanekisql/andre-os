@@ -27,7 +27,7 @@ export function CalendarItemRow({ item, compact = false, onToggleTask, onResched
       </div>
       {item.kind === "task" && onToggleTask && (
         <label className="inline-flex min-h-8 items-center gap-2 rounded-md px-1.5 text-xs text-muted focus-within:ring-2 focus-within:ring-brand/40">
-          <input type="checkbox" checked={isDone} disabled={busy} onChange={() => onToggleTask(item)} className="size-4 accent-brand" />
+          <input type="checkbox" aria-label={`${isDone ? "Reabrir" : "Completar"} ${item.title}`} checked={isDone} disabled={busy} onChange={() => onToggleTask(item)} className="size-4 accent-brand" />
           {isDone ? "Reabrir" : "Completar"}<span className="sr-only"> {item.title}</span>
         </label>
       )}

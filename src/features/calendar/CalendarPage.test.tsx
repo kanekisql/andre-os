@@ -1,14 +1,15 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useSearchParams } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CalendarEvent } from "@/features/calendar/types";
 import type { Task } from "@/features/tasks/types";
+import { TaskBoard } from "@/features/tasks/components/TaskBoard";
 
 const mocks = vi.hoisted(() => ({
   profile: { isPending: false, isError: false, data: { default_workspace_id: "123e4567-e89b-42d3-a456-426614174000", timezone: "UTC" }, refetch: vi.fn() },
-  taskService: { listTasks: vi.fn() },
+  taskService: { listTasks: vi.fn(), createTask: vi.fn(), updateTask: vi.fn(), moveTask: vi.fn() },
   eventService: { listEvents: vi.fn() },
 }));
 vi.mock("@/features/profile/hooks/useProfile", () => ({ useProfile: () => mocks.profile }));
@@ -18,9 +19,9 @@ import { CalendarPage } from "@/features/calendar/CalendarPage";
 
 const workspaceId = "123e4567-e89b-42d3-a456-426614174000";
 
-function task(id: string, dueDate: string | null, status: Task["status"] = "todo"): Task {
+function task(id: string, dueDate: string | null, status: Task["status"] = "todo", taskWorkspaceId = workspaceId, title = id): Task {
   return {
-    id, workspace_id: workspaceId, title: id, description: null, status, priority: "medium", due_date: dueDate,
+    id, workspace_id: taskWorkspaceId, title, description: null, status, priority: "medium", due_date: dueDate,
     completed_at: status === "done" ? "2026-12-06T12:00:00Z" : null, position: 0,
     source_inbox_item_id: null, created_at: "2026-12-01T00:00:00Z", updated_at: "2026-12-01T00:00:00Z",
   };
@@ -38,12 +39,15 @@ function LocationProbe() {
   return <output aria-label="Ubicación del calendario">{params.toString()}</output>;
 }
 
-function renderCalendar(entry = "/calendario?vista=mes&fecha=2026-12-07") {
+let serverTasks: Task[] = [];
+
+function renderCalendar(entry = "/calendario?vista=mes&fecha=2026-12-07", withTaskBoard = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const view = render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
         <CalendarPage />
+        {withTaskBoard && <TaskBoard workspaceId={workspaceId} timezone="UTC" />}
         <LocationProbe />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -60,8 +64,26 @@ describe("página del calendario", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-08T02:30:00.000Z"));
     mocks.profile = { isPending: false, isError: false, data: { default_workspace_id: workspaceId, timezone: "UTC" }, refetch: vi.fn() };
-    mocks.taskService.listTasks.mockResolvedValue([]);
-    mocks.eventService.listEvents.mockResolvedValue([]);
+    serverTasks = [];
+    mocks.taskService.listTasks.mockReset().mockImplementation(async ({ workspaceId: requestedWorkspace }: { workspaceId: string }) => serverTasks.filter(item => item.workspace_id === requestedWorkspace));
+    mocks.taskService.createTask.mockReset().mockImplementation(async (input: { workspaceId: string; title: string; dueDate?: string | null; status?: Task["status"]; priority?: Task["priority"]; position?: number }) => {
+      const created = { ...task("123e4567-e89b-42d3-a456-426614174099", input.dueDate ?? null, input.status ?? "todo", input.workspaceId, input.title), priority: input.priority ?? "medium", position: input.position ?? 1024 };
+      serverTasks = [...serverTasks, created];
+      return created;
+    });
+    mocks.taskService.updateTask.mockReset().mockImplementation(async (input: { id: string; dueDate?: string | null }) => {
+      const current = serverTasks.find(item => item.id === input.id)!;
+      const updated = { ...current, ...(input.dueDate !== undefined ? { due_date: input.dueDate } : {}) };
+      serverTasks = serverTasks.map(item => item.id === updated.id ? updated : item);
+      return updated;
+    });
+    mocks.taskService.moveTask.mockReset().mockImplementation(async (input: { id: string; status: Task["status"]; position: number }) => {
+      const current = serverTasks.find(item => item.id === input.id)!;
+      const updated = { ...current, status: input.status, position: input.position, completed_at: input.status === "done" ? current.completed_at ?? "2026-12-08T12:00:00Z" : null };
+      serverTasks = serverTasks.map(item => item.id === updated.id ? updated : item);
+      return updated;
+    });
+    mocks.eventService.listEvents.mockReset().mockResolvedValue([]);
   });
   afterEach(() => { vi.useRealTimers(); });
 
@@ -132,8 +154,8 @@ describe("página del calendario", () => {
     const more = await screen.findByRole("button", { name: "+2 más" });
     await user.click(more);
     expect(screen.getByRole("heading", { name: "lunes 7 de diciembre" })).toBeInTheDocument();
-    expect(screen.getByText("Tarea A")).toBeInTheDocument();
-    expect(screen.getByText("Tarea C")).toBeInTheDocument();
+    expect(screen.getAllByText("Tarea A").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Tarea C").length).toBeGreaterThan(0);
     expect(screen.getByText("Evento A")).toBeInTheDocument();
     expect(screen.getByText("Evento B")).toBeInTheDocument();
     expect(location()).toBe("vista=dia&fecha=2026-12-07");
@@ -190,5 +212,140 @@ describe("página del calendario", () => {
     await user.keyboard("{Enter}");
     expect(screen.getByRole("heading", { name: "lunes 7 de diciembre" })).toBeInTheDocument();
     expect(location()).toBe("vista=dia&fecha=2026-12-07");
+  });
+
+  it("completa y reabre con rollback visible cuando falla el servicio", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const taskId = "123e4567-e89b-42d3-a456-426614174010";
+    serverTasks = [task(taskId, "2026-12-08", "todo", workspaceId, "Tarea reversible")];
+    mocks.taskService.moveTask.mockRejectedValueOnce(new Error("No se pudo guardar el cambio"));
+    const { client } = renderCalendar("/calendario?vista=dia&fecha=2026-12-08");
+    await waitFor(() => expect(mocks.taskService.listTasks).toHaveBeenCalledWith({ workspaceId }));
+    expect(client.getQueryData<Task[]>(["tasks", workspaceId])).toEqual(serverTasks);
+    await waitFor(() => expect(client.getQueryState(["events", workspaceId, "2026-12-08", "2026-12-08"])?.status).toBe("success"));
+    const checkbox = await screen.findByRole("checkbox");
+    await user.click(checkbox);
+    expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo guardar el cambio");
+    await waitFor(() => expect(screen.getByRole("checkbox")).not.toBeChecked());
+
+    await user.click(screen.getByRole("checkbox"));
+    await waitFor(() => expect(screen.getByRole("checkbox")).toBeChecked());
+    await user.click(screen.getByRole("checkbox"));
+    await waitFor(() => expect(screen.getByRole("checkbox")).not.toBeChecked());
+    expect(mocks.taskService.moveTask).toHaveBeenCalledWith(expect.objectContaining({ id: taskId, status: "done" }));
+    expect(mocks.taskService.moveTask).toHaveBeenCalledWith(expect.objectContaining({ id: taskId, status: "todo" }));
+  });
+
+  it("reprograma a mañana y la tarea aparece al abrir el nuevo día", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const taskId = "123e4567-e89b-42d3-a456-426614174011";
+    serverTasks = [task(taskId, "2026-12-08", "todo", workspaceId, "Tarea para mañana")];
+    const { client } = renderCalendar("/calendario?vista=dia&fecha=2026-12-08");
+    await screen.findByRole("checkbox");
+    await user.click(screen.getByRole("button", { name: "Pasar Tarea para mañana a mañana" }));
+    await waitFor(() => expect(client.getQueryData<Task[]>(["tasks", workspaceId])?.find(item => item.id === taskId)?.due_date).toBe("2026-12-09"));
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Siguiente" }));
+    expect(await screen.findByRole("checkbox")).toBeInTheDocument();
+  });
+
+  it("reprograma al siguiente lunes y a una fecha manual válida", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const mondayTaskId = "123e4567-e89b-42d3-a456-426614174012";
+    const manualTaskId = "123e4567-e89b-42d3-a456-426614174013";
+    serverTasks = [
+      task(mondayTaskId, "2026-12-07", "todo", workspaceId, "Tarea del lunes"),
+      task(manualTaskId, "2026-12-08", "todo", workspaceId, "Tarea manual"),
+    ];
+    const { client } = renderCalendar("/calendario?vista=dia&fecha=2026-12-07");
+    await user.click(await screen.findByRole("button", { name: "Pasar Tarea del lunes al siguiente lunes" }));
+    await waitFor(() => expect(client.getQueryData<Task[]>(["tasks", workspaceId])?.find(item => item.id === mondayTaskId)?.due_date).toBe("2026-12-14"));
+    await user.click(screen.getByRole("button", { name: "Siguiente" }));
+    const dateInput = await screen.findByLabelText("Reprogramar Tarea manual");
+    fireEvent.change(dateInput, { target: { value: "2026-12-11" } });
+    await waitFor(() => expect(client.getQueryData<Task[]>(["tasks", workspaceId])?.find(item => item.id === manualTaskId)?.due_date).toBe("2026-12-11"));
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Siguiente" }));
+    await user.click(screen.getByRole("button", { name: "Siguiente" }));
+    await user.click(screen.getByRole("button", { name: "Siguiente" }));
+    expect(await screen.findByRole("checkbox")).toBeInTheDocument();
+  });
+
+  it("revierte la fecha cuando falla la reprogramación", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const taskId = "123e4567-e89b-42d3-a456-426614174014";
+    serverTasks = [task(taskId, "2026-12-08", "todo", workspaceId, "Tarea con error")];
+    mocks.taskService.updateTask.mockRejectedValueOnce(new Error("No se pudo actualizar la fecha"));
+    const { client } = renderCalendar("/calendario?vista=dia&fecha=2026-12-08");
+    await user.click(await screen.findByRole("button", { name: "Pasar Tarea con error a mañana" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo actualizar la fecha");
+    await waitFor(() => expect(client.getQueryData<Task[]>(["tasks", workspaceId])?.find(item => item.id === taskId)?.due_date).toBe("2026-12-08"));
+  });
+
+  it("muestra atrasadas fuera del rango y permite pasarlas a hoy o completarlas", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    serverTasks = [
+      task("123e4567-e89b-42d3-a456-426614174015", "2026-12-01", "todo", workspaceId, "Atrasada a hoy"),
+      task("123e4567-e89b-42d3-a456-426614174016", "2026-12-02", "in_progress", workspaceId, "Atrasada completada"),
+    ];
+    renderCalendar("/calendario?vista=dia&fecha=2026-12-08");
+    const panel = await screen.findByRole("region", { name: "Atrasadas" });
+    expect(within(panel).getByRole("status", { name: "Atrasadas: 2 tareas" })).toBeInTheDocument();
+    await user.click(within(panel).getAllByRole("button", { name: /Pasar a hoy/ })[0]);
+    expect(await screen.findByRole("checkbox")).toBeInTheDocument();
+    await user.click(within(screen.getByRole("region", { name: "Atrasadas" })).getByRole("button", { name: /Completar/ }));
+    await waitFor(() => expect(within(panel).getByRole("status", { name: "Atrasadas: 0 tareas" })).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Anterior" }));
+    await user.click(screen.getByRole("radio", { name: "Semana" }));
+    expect(location()).toBe("vista=semana&fecha=2026-12-07");
+    expect(screen.getByRole("region", { name: "Atrasadas" })).toBeInTheDocument();
+  });
+
+  it("crea tarea rápida con fecha, valida título vacío y presenta error de servicio", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    mocks.taskService.createTask.mockRejectedValueOnce(new Error("Servicio de tareas no disponible"));
+    renderCalendar("/calendario?vista=dia&fecha=2026-12-08");
+    const title = await screen.findByRole("textbox", { name: "Nueva tarea para este día" });
+    await user.click(screen.getByRole("button", { name: "Crear tarea" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Escribe un título.");
+    await user.type(title, "Tarea rápida");
+    await user.click(screen.getByRole("button", { name: "Crear tarea" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Servicio de tareas no disponible");
+    await user.click(screen.getByRole("button", { name: "Crear tarea" }));
+    await waitFor(() => expect(title).toHaveValue(""));
+    expect((await screen.findAllByText("Tarea rápida")).length).toBeGreaterThan(0);
+    expect(mocks.taskService.createTask).toHaveBeenLastCalledWith(expect.objectContaining({ dueDate: "2026-12-08", status: "todo", title: "Tarea rápida" }));
+  });
+
+  it("sincroniza Kanban con la caché compartida al completar desde calendario", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    serverTasks = [task("123e4567-e89b-42d3-a456-426614174017", "2026-12-08", "todo", workspaceId, "Tarea sincronizada")];
+    renderCalendar("/calendario?vista=dia&fecha=2026-12-08", true);
+    await user.click(await screen.findByRole("checkbox"));
+    const doneColumn = screen.getByRole("list", { name: "Tareas Completadas" });
+    expect(await within(doneColumn).findByText("Tarea sincronizada")).toBeInTheDocument();
+  });
+
+  it("omite tareas sin fecha y las de otros workspaces", async () => {
+    const otherWorkspace = "123e4567-e89b-42d3-a456-426614174099";
+    serverTasks = [
+      task("123e4567-e89b-42d3-a456-426614174018", null, "todo", workspaceId, "Tarea sin fecha"),
+      task("123e4567-e89b-42d3-a456-426614174019", "2026-12-08", "todo", otherWorkspace, "Tarea de otro espacio"),
+    ];
+    renderCalendar("/calendario?vista=dia&fecha=2026-12-08");
+    await screen.findByText("Nada programado para este día");
+    expect(screen.queryByText("Tarea sin fecha")).not.toBeInTheDocument();
+    expect(screen.queryByText("Tarea de otro espacio")).not.toBeInTheDocument();
+    expect(mocks.taskService.listTasks).toHaveBeenCalledWith({ workspaceId });
+  });
+
+  it("mantiene el mes de solo lectura y habilita completar en la semana", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    serverTasks = [task("123e4567-e89b-42d3-a456-426614174020", "2026-12-08", "todo", workspaceId, "Tarea de semana")];
+    renderCalendar("/calendario?vista=mes&fecha=2026-12-08");
+    await screen.findByText("Tarea de semana");
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "Semana" }));
+    expect(await screen.findByRole("checkbox")).toBeInTheDocument();
   });
 });
