@@ -133,7 +133,7 @@ export function EventForm({ initialDate, initialEvent, pending, error, onSave, o
       {error && <FormError>{error}</FormError>}
 
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={pending || inFlight.current}>{pending ? "Guardando…" : isEditing ? "Guardar cambios" : "Crear evento"}</Button>
+        <Button type="submit" disabled={pending}>{pending ? "Guardando…" : isEditing ? "Guardar cambios" : "Crear evento"}</Button>
         <Button type="button" variant="secondary" disabled={pending} onClick={onCancel}>Cancelar</Button>
       </div>
     </form>
