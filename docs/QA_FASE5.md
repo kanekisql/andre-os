@@ -1,6 +1,31 @@
 # QA manual de Fase 5
 
-Checklist manual para F5-T2, F5-T3 y F5-T4. La migración `calendar_events` todavía no está aplicada en Supabase; sin esa tabla, el aviso de error de eventos es un estado esperado y las tareas deben seguir visibles. Las verificaciones remotas/RLS quedan pendientes de autorización y de un entorno de prueba.
+## Cierre F5-T5/T6
+
+Estado local: calendario integrado con tareas y eventos, con caché compartida entre Calendario, Tareas/Kanban y Dashboard. Los resultados automatizados de cierre se registran en WORKLOG al finalizar. La tabla de eventos sigue sin aplicar. La revisión estática confirma mes compacto con siete columnas `min-w-0` y truncado, y semana apilada en móvil (`grid-cols-1`) que pasa a siete columnas desde `md`; no se observó overflow horizontal obvio en esas clases. El filtrado de tareas por rango y su agrupación por fecha usan memo. Los errores visibles están redactados en español y la UI no presenta detalles crudos de infraestructura.
+
+Verificación final: typecheck aprobado; suite completa en serie dos veces, 48 archivos y 319 pruebas aprobados en cada corrida; lint con 0 errores y exactamente 9 avisos preexistentes de Auth; build correcto con 2446 módulos y 2 avisos Rollup de Zod; `git diff --check` limpio; 207 archivos rastreados decodificados como UTF-8 válido, sin mojibake.
+
+### Riesgos y pendientes de Fase 5
+
+- Eventos limitados a un día; sin recurrencia, eventos de varios días ni recordatorios.
+- La consulta de tareas conserva el límite de 500 filas; el panel de atrasadas depende de las filas que devuelve `useTasks` y puede omitir tareas fuera de ese límite.
+- La UI no distingue quién creó un evento; RLS debe permitir escritura solo a su autor. El comportamiento RLS no se verificó en remoto.
+- Las migraciones de tareas, prioridades diarias y eventos no se aplicaron en este ciclo. Si `calendar_events` no existe, el calendario mantiene las tareas y muestra el aviso de indisponibilidad.
+- Las horas son hora local sin zona horaria almacenada.
+- Checklist manual con dos cuentas pendiente hasta disponer de tablas aplicadas y un entorno de prueba autorizado.
+
+Checklist manual para F5-T2 a F5-T6. La migración `calendar_events` todavía no está aplicada en Supabase; sin esa tabla, el aviso de error de eventos es un estado esperado y las tareas deben seguir visibles. Las verificaciones remotas/RLS quedan pendientes de autorización y de un entorno de prueba.
+
+## Cierre integrado: Calendario, Tareas y Dashboard
+
+- [ ] Recorrer mes siguiente/anterior/Hoy, abrir un día y probar alta de evento con horas y de todo el día, editarlo a otro día y eliminarlo con confirmación.
+- [ ] Crear una tarea rápida; completarla desde el Calendario y confirmar en Tareas/Kanban y Dashboard que Completadas sube, Pendientes baja y Atrasadas baja cuando era vencida, sin recargar.
+- [ ] Reprogramar una tarea desde el Calendario y usar «Pasar a hoy» en Atrasadas; comprobar que la lista se sincroniza entre páginas.
+- [ ] Simular error al guardar evento y tabla `calendar_events` ausente; confirmar alerta/formulario conservado y que las tareas siguen disponibles.
+- [ ] Cambiar workspace y rango; confirmar aislamiento. Abrir `/calendario?vista=semana&fecha=AAAA-MM-DD` directamente y recargar para comprobar restauración de URL.
+- [ ] En teléfono, comprobar mes legible sin desbordamiento horizontal y semana apilada; navegar con teclado, verificar foco visible, anuncios y foco al primer error.
+- [ ] Cuando existan las tablas en entorno de prueba, repetir con dos cuentas del mismo workspace: ambas leen, solo el autor cambia/borra eventos y la UI comunica el rechazo de permisos sin identificar al autor.
 
 ## Calendario: mes, semana y día
 

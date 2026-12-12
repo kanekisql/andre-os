@@ -4,7 +4,7 @@
 
 Prepara `public.calendar_events` para eventos propios del calendario. La migración está **NO APLICADA** y es local al repositorio. No se ejecutó SQL remoto ni se modificaron datos.
 
-Archivo: `supabase/migrations/20261208000001_calendar_events.sql`. Orden requerido: foundation → `tasks` → `daily_priorities` → `calendar_events`. `tasks` y `daily_priorities` deben existir antes de aplicar esta migración, aunque los eventos no tengan una FK a tareas.
+Archivo: `supabase/migrations/20261208000001_calendar_events.sql`. Orden requerido: foundation → `tasks` → `daily_priorities` → `calendar_events`. Las migraciones de `tasks` y `daily_priorities` deben aplicarse antes de esta tabla, aunque los eventos no tengan una FK a tareas. **No se aplicó ninguna migración en F5-T5/T6.**
 
 ## Modelo y límites
 
@@ -18,6 +18,15 @@ Archivo: `supabase/migrations/20261208000001_calendar_events.sql`. Orden requeri
 RLS está habilitado y forzado. Cualquier miembro puede leer eventos del workspace; solo su autor, si sigue siendo miembro, puede insertar, actualizar o borrar. Los GRANTs para `authenticated` son mínimos por columna; `created_by`, `id` y marcas de tiempo no se pueden escribir directamente. `anon` no tiene privilegios. El trigger `private.set_updated_at()` usa la función ya instalada por foundation.
 
 Impacto: una tabla, un índice por `(workspace_id, event_date)`, cuatro políticas y un trigger. No cambia las tareas existentes ni crea copias de ellas.
+
+## Riesgos y pendientes de Fase 5
+
+- Los eventos ocupan un solo día; no hay recurrencia, multi-día ni recordatorios.
+- Las horas se guardan como hora local sin zona horaria.
+- La UI no distingue al autor. RLS debe permitir lectura a miembros y mutaciones solo al autor; esto no se verificó en remoto.
+- El panel de atrasadas usa el resultado de `useTasks`, limitado a 500 filas.
+- Mientras `calendar_events` y las tablas previas no estén aplicadas, la UI conserva las tareas y muestra el aviso de indisponibilidad de eventos.
+- Queda ejecutar el checklist manual de permisos con dos cuentas después de aplicar las tablas en un entorno de prueba autorizado.
 
 ## Aplicación y verificación posterior
 
