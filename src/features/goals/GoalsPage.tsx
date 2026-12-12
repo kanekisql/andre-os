@@ -73,6 +73,8 @@ function GoalsWorkspace(props: GoalsWorkspaceProps) {
   const goalsQuery = useGoals(workspaceId);
   const milestonesQuery = useMilestones(workspaceId);
   const tasksQuery = useTasks(workspaceId);
+  const milestones = milestonesQuery.data;
+  const tasks = tasksQuery.data;
   const createGoal = useCreateGoal(workspaceId);
   const updateGoal = useUpdateGoal(workspaceId);
   const setGoalStatus = useSetGoalStatus(workspaceId);
@@ -84,25 +86,19 @@ function GoalsWorkspace(props: GoalsWorkspaceProps) {
     const tab = statusTabs.find(item => item.value === statusFilter);
     return (tab?.status === null || goal.status === tab?.status) && (categoryFilter === "all" || goal.category === categoryFilter);
   }), [categoryFilter, goalsQuery.data, statusFilter]);
-  const milestoneByGoal = useMemo(() => {
-    const grouped = new Map<string, NonNullable<typeof milestonesQuery.data>>();
-    for (const milestone of milestonesQuery.data ?? []) {
-      const current = grouped.get(milestone.goalId) ?? [];
-      current.push(milestone);
-      grouped.set(milestone.goalId, current);
-    }
-    return grouped;
-  }, [milestonesQuery.data]);
-  const taskByGoal = useMemo(() => {
-    const grouped = new Map<string, NonNullable<typeof tasksQuery.data>>();
-    for (const task of tasksQuery.data ?? []) {
-      if (!task.goal_id) continue;
-      const current = grouped.get(task.goal_id) ?? [];
-      current.push(task);
-      grouped.set(task.goal_id, current);
-    }
-    return grouped;
-  }, [tasksQuery.data]);
+  const milestoneByGoal = new Map<string, NonNullable<typeof milestonesQuery.data>>();
+  for (const milestone of milestones ?? []) {
+    const current = milestoneByGoal.get(milestone.goalId) ?? [];
+    current.push(milestone);
+    milestoneByGoal.set(milestone.goalId, current);
+  }
+  const taskByGoal = new Map<string, NonNullable<typeof tasksQuery.data>>();
+  for (const task of tasks ?? []) {
+    if (!task.goal_id) continue;
+    const current = taskByGoal.get(task.goal_id) ?? [];
+    current.push(task);
+    taskByGoal.set(task.goal_id, current);
+  }
 
   async function saveGoal(values: Parameters<Parameters<typeof GoalForm>[0]["onSave"]>[0]) {
     setFormError(null);
