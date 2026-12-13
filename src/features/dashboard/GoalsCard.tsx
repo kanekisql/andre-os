@@ -1,6 +1,6 @@
 import { AlertTriangle, CalendarDays, Target } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Button, Card, CardHeader, EmptyState, FormError } from "@/components/ui";
+import { Button, Card, CardHeader, EmptyState } from "@/components/ui";
 import { useGoals } from "@/features/goals/hooks/useGoals";
 import { useMilestones } from "@/features/goals/hooks/useMilestones";
 import { getGoalProgress, getGoalReminder, daysRemaining, type GoalProgress, type GoalReminder } from "@/features/goals/lib/goalProgress";
@@ -90,14 +90,14 @@ export function GoalsCard() {
   }
 
   if (profile.isError) {
-    return <Card className="motion-reduce:animate-none"><CardHeader title="Objetivos activos" icon={Target} /><div className="grid gap-3" role="alert"><FormError>No se pudo cargar tu perfil para consultar los objetivos.</FormError><Button type="button" variant="secondary" onClick={() => void profile.refetch()}>Reintentar</Button></div></Card>;
+    return <Card className="motion-reduce:animate-none"><CardHeader title="Objetivos activos" icon={Target} /><div className="grid gap-3" role="status"><p className="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">No se pudo cargar tu perfil para consultar los objetivos.</p><Button type="button" variant="secondary" onClick={() => void profile.refetch()}>Reintentar</Button></div></Card>;
   }
   if (!profile.isPending && !workspaceId) {
     return <Card className="motion-reduce:animate-none"><CardHeader title="Objetivos activos" icon={Target} /><EmptyState icon={Target} title="No hay un espacio disponible" description="Asigna un espacio a tu perfil para ver tus objetivos." /></Card>;
   }
   if (goalsQuery.isError) {
     const unavailable = isTableUnavailable(goalsQuery.error);
-    return <Card className="motion-reduce:animate-none"><CardHeader title="Objetivos activos" icon={Target} /><div className="grid gap-3" role="alert"><FormError>{unavailable ? "Los objetivos no están disponibles todavía." : goalsQuery.error instanceof Error ? goalsQuery.error.message : "No se pudieron cargar los objetivos."}</FormError><Button type="button" variant="secondary" onClick={retryGoals}>Reintentar</Button></div></Card>;
+    return <Card className="motion-reduce:animate-none"><CardHeader title="Objetivos activos" icon={Target} /><div className="grid gap-3" role="status"><p className="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">{unavailable ? "Los objetivos no están disponibles todavía." : goalsQuery.error instanceof Error ? goalsQuery.error.message : "No se pudieron cargar los objetivos."}</p><Button type="button" variant="secondary" onClick={retryGoals}>Reintentar</Button></div></Card>;
   }
   if (profile.isPending || goalsQuery.isPending || milestonesQuery.isPending || tasksQuery.isPending) {
     return <Card className="motion-reduce:animate-none"><CardHeader title="Objetivos activos" icon={Target} /><LoadingGoals /></Card>;
@@ -122,7 +122,7 @@ export function GoalsCard() {
 
   return <Card className="motion-reduce:animate-none">
     <CardHeader title="Objetivos activos" icon={Target} action={remindersCount > 0 ? <span className="text-xs text-muted" role="status" aria-live="polite">{remindersCount} con aviso</span> : undefined} />
-    {partialProgress && <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface-2 px-3 py-2" role="alert">
+    {partialProgress && <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface-2 px-3 py-2" role="status">
       <p className="text-xs text-muted">Progreso parcial: {partialMessages.join(" ")}</p>
       <Button type="button" size="sm" variant="secondary" onClick={retryProgress}>Reintentar</Button>
     </div>}

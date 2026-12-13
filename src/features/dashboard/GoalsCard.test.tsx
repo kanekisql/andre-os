@@ -109,7 +109,7 @@ describe("GoalsCard", () => {
     client.removeQueries({ queryKey: ["milestones", workspaceId] });
     render(<QueryClientProvider client={client}><MemoryRouter><GoalsCard /></MemoryRouter></QueryClientProvider>);
     expect((await screen.findAllByText(/Progreso parcial/)).length).toBeGreaterThan(0);
-    expect(screen.getByRole("alert")).toHaveTextContent("No se pudieron cargar los hitos.");
+    expect(screen.getByRole("status")).toHaveTextContent("No se pudieron cargar los hitos.");
   });
 
   it("muestra progreso parcial también cuando falla la consulta de tareas", async () => {
@@ -118,7 +118,7 @@ describe("GoalsCard", () => {
     client.setQueryData(["goals", workspaceId], [goal("g1", "Parcial por tareas")]);
     client.setQueryData(["milestones", workspaceId], []);
     render(<QueryClientProvider client={client}><MemoryRouter><GoalsCard /></MemoryRouter></QueryClientProvider>);
-    expect(await screen.findByRole("alert")).toHaveTextContent("No se pudieron cargar las tareas.");
+    expect(await screen.findByText(/No se pudieron cargar las tareas/)).toBeInTheDocument();
     expect(screen.getAllByText("Progreso parcial").length).toBeGreaterThan(0);
   });
 
