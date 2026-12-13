@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GoalsPage } from "@/features/goals/GoalsPage";
+import { useTasks } from "@/features/tasks/hooks/useTasks";
 import type { Goal, GoalMilestone } from "@/features/goals/types";
 import type { Task } from "@/features/tasks/types";
 
@@ -16,10 +17,10 @@ const mocks = vi.hoisted(() => ({
     milestoneError: null as Error | null,
     taskError: null as Error | null,
   },
-  profile: { id: "user-a", default_workspace_id: "workspace-a", timezone: "America/Lima" },
+  profile: { id: "user-a", default_workspace_id: "00000000-0000-4000-8000-000000000100", timezone: "America/Lima" },
   create: vi.fn(), update: vi.fn(), setStatus: vi.fn(), remove: vi.fn(),
-  goalService: { listGoals: vi.fn(), createGoal: vi.fn(), updateGoal: vi.fn(), setGoalStatus: vi.fn(), deleteGoal: vi.fn(), listMilestones: vi.fn() },
-  taskService: { listTasks: vi.fn() },
+  goalService: { listGoals: vi.fn(), createGoal: vi.fn(), updateGoal: vi.fn(), setGoalStatus: vi.fn(), deleteGoal: vi.fn(), listMilestones: vi.fn(), createMilestone: vi.fn(), toggleMilestone: vi.fn(), updateMilestone: vi.fn(), deleteMilestone: vi.fn() },
+  taskService: { listTasks: vi.fn(), updateTask: vi.fn(), moveTask: vi.fn(), createTask: vi.fn() },
 }));
 
 vi.mock("@/features/profile/hooks/useProfile", () => ({ useProfile: () => ({ isPending: false, isError: false, data: mocks.profile, refetch: vi.fn() }) }));
@@ -27,18 +28,29 @@ vi.mock("@/features/goals/services/goalService", () => ({ goalService: mocks.goa
 vi.mock("@/features/tasks/services/taskService", () => ({ taskService: mocks.taskService }));
 
 const baseGoal: Goal = {
-  id: "goal-0001", workspaceId: "workspace-a", createdBy: "user-a", title: "Aprender francés", description: null,
+  id: "00000000-0000-4000-8000-000000000001", workspaceId: "00000000-0000-4000-8000-000000000100", createdBy: "user-a", title: "Aprender francés", description: null,
   category: "Aprendizaje", startDate: "2026-12-01", targetDate: "2026-12-20", status: "active",
   completedAt: null, archivedAt: null, createdAt: "2026-12-01T00:00:00.000Z", updatedAt: "2026-12-01T00:00:00.000Z",
 };
-const otherGoal: Goal = { ...baseGoal, id: "goal-0002", title: "Correr", category: "Salud", status: "completed", targetDate: null };
+const otherGoal: Goal = { ...baseGoal, id: "00000000-0000-4000-8000-000000000002", title: "Correr", category: "Salud", status: "completed", targetDate: null };
+
+const milestoneOne: GoalMilestone = { id: "00000000-0000-4000-8000-000000000011", goalId: baseGoal.id, workspaceId: baseGoal.workspaceId, createdBy: "user-a", title: "Primer hito", dueDate: null, done: false, doneAt: null, position: 1024, createdAt: "2026-12-01T00:00:00.000Z", updatedAt: "2026-12-01T00:00:00.000Z" };
+const milestoneTwo: GoalMilestone = { ...milestoneOne, id: "00000000-0000-4000-8000-000000000012", title: "Segundo hito", position: 2048 };
+const linkedTask: Task = { id: "00000000-0000-4000-8000-000000000021", workspace_id: baseGoal.workspaceId, title: "Tarea vinculada", description: null, status: "todo", priority: "medium", due_date: null, completed_at: null, position: 1024, source_inbox_item_id: null, goal_id: baseGoal.id, created_at: "2026-12-01T00:00:00.000Z", updated_at: "2026-12-01T00:00:00.000Z" };
+const unassignedTask: Task = { ...linkedTask, id: "00000000-0000-4000-8000-000000000023", title: "Tarea sin objetivo", goal_id: null };
+const taskFromOtherGoal: Task = { ...linkedTask, id: "00000000-0000-4000-8000-000000000024", title: "Tarea de correr", goal_id: otherGoal.id };
+
+function TaskCacheObserver() {
+  const query = useTasks("00000000-0000-4000-8000-000000000100");
+  return <ul aria-label="Tareas compartidas">{(query.data ?? []).map(task => <li key={task.id}>{task.title} — {task.status}</li>)}</ul>;
+}
 
 function LocationText() {
   const location = useLocation();
   return <output aria-label="URL actual">{location.search}</output>;
 }
 
-function renderPage(path = "/objetivos?estado=activos", seedCache = true) {
+function renderPage(path = "/objetivos?estado=activos", seedCache = true, showTaskObserver = false) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   if (seedCache) {
     queryClient.setQueryData(["goals", mocks.profile.default_workspace_id], mocks.state.goals.filter(goal => goal.workspaceId === mocks.profile.default_workspace_id));
@@ -46,7 +58,7 @@ function renderPage(path = "/objetivos?estado=activos", seedCache = true) {
     queryClient.setQueryData(["tasks", mocks.profile.default_workspace_id], mocks.state.tasks.filter(task => task.workspace_id === mocks.profile.default_workspace_id));
   }
   const user = userEvent.setup();
-  const result = render(<QueryClientProvider client={queryClient}><MemoryRouter initialEntries={[path]}><LocationText /><GoalsPage /></MemoryRouter></QueryClientProvider>);
+  const result = render(<QueryClientProvider client={queryClient}><MemoryRouter initialEntries={[path]}><LocationText /><GoalsPage />{showTaskObserver && <TaskCacheObserver />}</MemoryRouter></QueryClientProvider>);
   return { ...result, user, queryClient };
 }
 
@@ -57,7 +69,7 @@ beforeEach(() => {
   mocks.state.goalsError = null;
   mocks.state.milestoneError = null;
   mocks.state.taskError = null;
-  mocks.profile.default_workspace_id = "workspace-a";
+  mocks.profile.default_workspace_id = "00000000-0000-4000-8000-000000000100";
   mocks.create.mockReset().mockImplementation(async input => {
     const created = { ...baseGoal, id: "goal-created", title: input.title, category: input.category, startDate: input.startDate, targetDate: input.targetDate ?? null };
     mocks.state.goals.push(created);
@@ -89,9 +101,48 @@ beforeEach(() => {
     if (mocks.state.milestoneError) throw mocks.state.milestoneError;
     return mocks.state.milestones.filter(item => item.workspaceId === workspaceId);
   });
+  mocks.goalService.createMilestone.mockReset().mockImplementation(async (input: { goalId: string; workspaceId: string; title: string; dueDate: string | null; position: number }) => {
+    const created: GoalMilestone = { ...milestoneOne, id: "00000000-0000-4000-8000-000000000013", goalId: input.goalId, workspaceId: input.workspaceId, title: input.title, dueDate: input.dueDate, position: input.position, done: false, doneAt: null };
+    mocks.state.milestones = [...mocks.state.milestones, created];
+    return created;
+  });
+  mocks.goalService.toggleMilestone.mockReset().mockImplementation(async (_workspaceId: string, id: string, done: boolean) => {
+    const found = mocks.state.milestones.find(item => item.id === id);
+    if (!found) throw new Error("Hito no encontrado.");
+    const saved = { ...found, done, doneAt: done ? "2026-12-12T12:00:00.000Z" : null };
+    mocks.state.milestones = mocks.state.milestones.map(item => item.id === id ? saved : item);
+    return saved;
+  });
+  mocks.goalService.updateMilestone.mockReset().mockImplementation(async (_workspaceId: string, input: { id: string; title?: string; dueDate?: string | null; position?: number }) => {
+    const found = mocks.state.milestones.find(item => item.id === input.id);
+    if (!found) throw new Error("Hito no encontrado.");
+    const saved = { ...found, ...(input.title !== undefined ? { title: input.title } : {}), ...(input.dueDate !== undefined ? { dueDate: input.dueDate } : {}), ...(input.position !== undefined ? { position: input.position } : {}) };
+    mocks.state.milestones = mocks.state.milestones.map(item => item.id === input.id ? saved : item);
+    return saved;
+  });
+  mocks.goalService.deleteMilestone.mockReset().mockImplementation(async (_workspaceId: string, id: string) => { mocks.state.milestones = mocks.state.milestones.filter(item => item.id !== id); });
   mocks.taskService.listTasks.mockReset().mockImplementation(async ({ workspaceId }: { workspaceId: string }) => {
     if (mocks.state.taskError) throw mocks.state.taskError;
     return mocks.state.tasks.filter(task => task.workspace_id === workspaceId);
+  });
+  mocks.taskService.updateTask.mockReset().mockImplementation(async (input: { id: string; goalId?: string | null }) => {
+    const found = mocks.state.tasks.find(item => item.id === input.id);
+    if (!found) throw new Error("Tarea no encontrada.");
+    const saved = { ...found, ...(input.goalId !== undefined ? { goal_id: input.goalId } : {}) };
+    mocks.state.tasks = mocks.state.tasks.map(item => item.id === input.id ? saved : item);
+    return saved;
+  });
+  mocks.taskService.moveTask.mockReset().mockImplementation(async (input: { id: string; status: Task["status"]; position: number }) => {
+    const found = mocks.state.tasks.find(item => item.id === input.id);
+    if (!found) throw new Error("Tarea no encontrada.");
+    const saved = { ...found, status: input.status, position: input.position, completed_at: input.status === "done" ? "2026-12-12T12:00:00.000Z" : null };
+    mocks.state.tasks = mocks.state.tasks.map(item => item.id === input.id ? saved : item);
+    return saved;
+  });
+  mocks.taskService.createTask.mockReset().mockImplementation(async (input: { workspaceId: string; title: string; status?: Task["status"]; priority?: Task["priority"]; dueDate?: string | null; position?: number; goalId?: string | null }) => {
+    const created: Task = { id: "00000000-0000-4000-8000-000000000022", workspace_id: input.workspaceId, title: input.title, description: null, status: input.status ?? "todo", priority: input.priority ?? "medium", due_date: input.dueDate ?? null, completed_at: null, position: input.position ?? 0, source_inbox_item_id: null, goal_id: input.goalId ?? null, created_at: "2026-12-12T12:00:00.000Z", updated_at: "2026-12-12T12:00:00.000Z" };
+    mocks.state.tasks = [...mocks.state.tasks, created];
+    return created;
   });
 });
 
@@ -228,11 +279,11 @@ describe("GoalsPage", () => {
   });
 
   it("muestra progreso desde hitos, tareas y estado sin elementos, y avisos de vencimiento", () => {
-    const milestone: GoalMilestone = { id: "milestone-1", goalId: baseGoal.id, workspaceId: "workspace-a", createdBy: "user-a", title: "Hito", dueDate: null, done: true, doneAt: "2026-12-10T00:00:00Z", position: 0, createdAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-10T00:00:00Z" };
-    const task: Task = { id: "task-1", workspace_id: "workspace-a", title: "Tarea vinculada", description: null, status: "done", priority: "medium", due_date: null, completed_at: null, position: 0, source_inbox_item_id: null, goal_id: otherGoal.id, created_at: "2026-12-01T00:00:00Z", updated_at: "2026-12-01T00:00:00Z" };
+    const milestone: GoalMilestone = { id: "00000000-0000-4000-8000-000000000031", goalId: baseGoal.id, workspaceId: baseGoal.workspaceId, createdBy: "user-a", title: "Hito", dueDate: null, done: true, doneAt: "2026-12-10T00:00:00Z", position: 0, createdAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-10T00:00:00Z" };
+    const task: Task = { ...linkedTask, id: "00000000-0000-4000-8000-000000000032", workspace_id: baseGoal.workspaceId, title: "Tarea vinculada", status: "done", goal_id: otherGoal.id };
     mocks.state.milestones = [milestone];
     mocks.state.tasks = [task];
-    mocks.state.goals = [baseGoal, { ...otherGoal, status: "active", targetDate: "2026-12-12" }, { ...baseGoal, id: "goal-3", title: "Sin elementos", targetDate: null }];
+    mocks.state.goals = [baseGoal, { ...otherGoal, status: "active", targetDate: "2026-12-12" }, { ...baseGoal, id: "00000000-0000-4000-8000-000000000003", title: "Sin elementos", targetDate: null }];
     renderPage();
     expect(screen.getByRole("progressbar", { name: `Progreso de ${baseGoal.title}` })).toHaveAttribute("aria-valuenow", "100");
     expect(screen.getByText("1 de 1 hitos · 100%")).toBeInTheDocument();
@@ -257,7 +308,7 @@ describe("GoalsPage", () => {
     const retry = renderPage("/objetivos?estado=activos", false);
     expect(await screen.findByText("Error de consulta")).toBeInTheDocument();
     mocks.state.goalsError = null;
-    await user.click(screen.getAllByRole("button", { name: "Reintentar" }).at(-1)!);
+    await user.click(screen.getByRole("button", { name: "Reintentar objetivos" }));
     await waitFor(() => expect(screen.getByText(baseGoal.title)).toBeInTheDocument());
     expect(mocks.goalService.listGoals).toHaveBeenCalledTimes(2);
     retry.unmount();
@@ -270,8 +321,9 @@ describe("GoalsPage", () => {
     loading.unmount();
     mocks.goalService.listGoals.mockReset().mockResolvedValue([baseGoal, otherGoal]);
     mocks.state.taskError = new Error("No se pudieron cargar las tareas.");
-    renderPage("/objetivos?estado=activos", false);
+    const { user } = renderPage("/objetivos?estado=activos", false);
     expect(await screen.findByText(baseGoal.title)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Ver detalle" }));
     expect(await screen.findByText("No se pudieron cargar las tareas.")).toBeInTheDocument();
   });
 
@@ -282,7 +334,7 @@ describe("GoalsPage", () => {
   });
 
   it("aísla los datos por workspace al consultar objetivos", () => {
-    mocks.profile.default_workspace_id = "workspace-b";
+    mocks.profile.default_workspace_id = "00000000-0000-4000-8000-000000000101";
     renderPage();
     expect(screen.getByText("Aún no tienes objetivos activos. Crea el primero.")).toBeInTheDocument();
     expect(screen.queryByText(baseGoal.title)).not.toBeInTheDocument();
@@ -293,5 +345,271 @@ describe("GoalsPage", () => {
     await user.click(screen.getByRole("button", { name: "Nuevo objetivo" }));
     fireEvent.keyDown(screen.getByRole("form", { name: "Nuevo objetivo" }), { key: "Escape" });
     expect(screen.queryByRole("form", { name: "Nuevo objetivo" })).not.toBeInTheDocument();
+  });
+
+  it("crea un hito con fecha y posición al final y cambia el progreso desde tareas a hitos", async () => {
+    mocks.state.tasks = [{ ...linkedTask, status: "done" }];
+    const { user } = renderPage();
+    await user.click(screen.getByRole("button", { name: "Ver detalle" }));
+    expect(screen.getByText("El progreso se calcula con tareas vinculadas.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Nuevo hito" }));
+    await user.type(screen.getByLabelText("Título del hito"), "Preparar material");
+    fireEvent.change(screen.getByLabelText("Fecha del hito (opcional)"), { target: { value: "2026-12-20" } });
+    await user.click(screen.getByRole("button", { name: "Añadir hito" }));
+    await waitFor(() => expect(mocks.goalService.createMilestone).toHaveBeenCalledWith(expect.objectContaining({ goalId: baseGoal.id, title: "Preparar material", dueDate: "2026-12-20", position: 1024 })));
+    expect(await screen.findByText("El progreso se calcula con hitos.")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: `Progreso de ${baseGoal.title}` })).toHaveAttribute("aria-valuenow", "0");
+  });
+
+  it("valida hitos vacíos y de 201 caracteres sin llamar al servicio", async () => {
+    const { user } = renderPage();
+    await user.click(screen.getByRole("button", { name: "Ver detalle" }));
+    await user.click(screen.getByRole("button", { name: "Nuevo hito" }));
+    await user.click(screen.getByRole("button", { name: "Añadir hito" }));
+    expect(await screen.findByText("Escribe un título para el hito.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Título del hito"), { target: { value: "x".repeat(201) } });
+    await user.click(screen.getByRole("button", { name: "Añadir hito" }));
+    expect(await screen.findByText("Usa como máximo 200 caracteres.")).toBeInTheDocument();
+    expect(mocks.goalService.createMilestone).not.toHaveBeenCalled();
+  });
+
+  it("bloquea doble envío al crear un hito", async () => {
+    let resolveCreate: (value: GoalMilestone) => void = () => undefined;
+    mocks.goalService.createMilestone.mockImplementation(() => new Promise<GoalMilestone>(resolve => { resolveCreate = resolve; }));
+    const { user } = renderPage();
+    await user.click(screen.getByRole("button", { name: "Ver detalle" }));
+    await user.click(screen.getByRole("button", { name: "Nuevo hito" }));
+    await user.type(screen.getByLabelText("Título del hito"), "Único");
+    const submit = screen.getByRole("button", { name: "Añadir hito" });
+    fireEvent.click(submit);
+    fireEvent.click(submit);
+    await waitFor(() => expect(mocks.goalService.createMilestone).toHaveBeenCalledTimes(1));
+    resolveCreate({ ...milestoneOne, id: "00000000-0000-4000-8000-000000000013", title: "Único" });
+    await waitFor(() => expect(screen.queryByRole("form", { name: "Añadir hito" })).not.toBeInTheDocument());
+  });
+
+  it("marca y desmarca un hito con rollback y error visible", async () => {
+    mocks.state.milestones = [milestoneOne];
+    mocks.goalService.toggleMilestone.mockRejectedValueOnce(new Error("No se pudo actualizar el hito."));
+    const { user, queryClient } = renderPage();
+    await user.click(screen.getByRole("button", { name: "Ver detalle" }));
+    await user.click(screen.getByRole("checkbox", { name: `Marcar hito como hecho: ${milestoneOne.title}` }));
+    expect(await screen.findByText("No se pudo actualizar el hito.")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: `Marcar hito como hecho: ${milestoneOne.title}` })).not.toBeChecked();
+    expect(queryClient.getQueryData<GoalMilestone[]>(["milestones", baseGoal.workspaceId])?.[0]?.done).toBe(false);
+  });
+
+  it("edita título y fecha del hito con Enter y cancela con Escape", async () => {
+    mocks.state.milestones = [milestoneOne];
+    const { user } = renderPage();
+    await user.click(screen.getByRole("button", { name: "Ver detalle" }));
+    await user.click(screen.getByRole("button", { name: "Editar hito" }));
+    const title = screen.getByLabelText("Título", { selector: "input" });
+    await user.clear(title);
+    await user.type(title, "Hito actualizado");
+    fireEvent.change(screen.getByLabelText("Fecha del hito (opcional)"), { target: { value: "2026-12-22" } });
+    await user.keyboard("{Enter}");
+    expect(await screen.findByText("Hito actualizado")).toBeInTheDocument();
+    expect(mocks.goalService.updateMilestone).toHaveBeenCalledWith(baseGoal.workspaceId, expect.objectContaining({ id: milestoneOne.id, title: "Hito actualizado", dueDate: "2026-12-22" }));
+    await user.click(screen.getByRole("button", { name: "Editar hito" }));
+    const editInput = screen.getByLabelText("Título", { selector: "input" });
+    await user.clear(editInput);
+    await user.type(editInput, "Cambio cancelado");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByText("Cambio cancelado")).not.toBeInTheDocument();
+    expect(screen.getByText("Hito actualizado")).toBeInTheDocument();
+  });
+
+  it("elimina hitos tras confirmación y permite cancelar o cerrar con Escape; error conserva la confirmación", async () => {
+    mocks.state.milestones = [milestoneOne];
+    mocks.goalService.deleteMilestone.mockRejectedValueOnce(new Error("No se pudo eliminar el hito."));
+    const { user } = renderPage();
+    await user.click(screen.getByRole("button", { name: "Ver detalle" }));
+    await user.click(screen.getByRole("button", { name: "Eliminar hito" }));
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByRole("group", { name: /Confirmar eliminación/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Eliminar hito" }));
+    fireEvent.keyDown(screen.getByRole("button", { name: "Eliminar hito" }), { key: "Escape" });
+    expect(screen.queryByRole("group", { name: /Confirmar eliminación/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Eliminar hito" }));
+    await user.click(screen.getByRole("button", { name: "Confirmar eliminación del hito" }));
+    expect(await screen.findByText("No se pudo eliminar el hito.")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: /Confirmar eliminación/ })).toBeInTheDocument();
+    expect(screen.getByText(milestoneOne.title)).toBeInTheDocument();
+  });
+
+  it("elimina el hito confirmado y actualiza el progreso derivado", async () => {
+    mocks.state.milestones = [milestoneOne];
+    const { user, queryClient } = renderPage();
+    await user.click(screen.getByRole("button", { name: "Ver detalle" }));
+    await user.click(screen.getByRole("button", { name: "Eliminar hito" }));
+    await user.click(screen.getByRole("button", { name: "Confirmar eliminación del hito" }));
+    await waitFor(() => expect(queryClient.getQueryData<GoalMilestone[]>(["milestones", baseGoal.workspaceId])).toEqual([]));
+    expect(mocks.goalService.deleteMilestone).toHaveBeenCalledWith(baseGoal.workspaceId, milestoneOne.id);
+    expect(screen.getByText("Aún no hay hitos.")).toBeInTheDocument();
+  });
+
+  it("reordena hitos arriba y abajo guardando posiciones intermedias", async () => {
+    const third = { ...milestoneOne, id: "00000000-0000-4000-8000-000000000013", title: "Tercer hito", position: 3072 };
+    mocks.state.milestones = [milestoneOne, milestoneTwo, third];
+    const { user, queryClient } = renderPage();
+    await user.click(screen.getByRole("button", { name: "Ver detalle" }));
+    await user.click(screen.getByRole("button", { name: `Subir hito: ${third.title}` }));
+    await waitFor(() => expect(queryClient.getQueryData<GoalMilestone[]>(["milestones", baseGoal.workspaceId])?.find(item => item.id === third.id)?.position).toBe(1536));
+    expect(mocks.state.milestones.find(item => item.id === third.id)?.position).toBe(1536);
+    await user.click(screen.getByRole("button", { name: `Bajar hito: ${third.title}` }));
+    await waitFor(() => expect(queryClient.getQueryData<GoalMilestone[]>(["milestones", baseGoal.workspaceId])?.find(item => item.id === third.id)?.position).toBe(3072));
+  });
+
+  it("revierte el orden de los hitos cuando falla la persistencia", async () => {
+    mocks.state.milestones = [milestoneOne, milestoneTwo];
+    mocks.goalService.updateMilestone.mockRejectedValueOnce(new Error("No se pudo reordenar."));
+    const { user, queryClient } = renderPage();
+    await user.click(screen.getByRole("button", { name: "Ver detalle" }));
+    await user.click(screen.getByRole("button", { name: `Subir hito: ${milestoneTwo.title}` }));
+    expect(await screen.findByText("No se pudo reordenar.")).toBeInTheDocument();
+    const cached = queryClient.getQueryData<GoalMilestone[]>(["milestones", baseGoal.workspaceId]) ?? [];
+    expect(cached.find(item => item.id === milestoneOne.id)?.position).toBe(1024);
+    expect(cached.find(item => item.id === milestoneTwo.id)?.position).toBe(2048);
+  });
+
+  it("muestra badge de vencido solo para hitos vencidos pendientes", async () => {
+    mocks.state.milestones = [{ ...milestoneOne, dueDate: "2026-12-11" }, { ...milestoneTwo, dueDate: "2026-12-10", done: true }];
+    const { user } = renderPage();
+    await user.click(screen.getByRole("button", { name: "Ver detalle" }));
+    expect(screen.getAllByText("Vencido")).toHaveLength(1);
+  });
+
+  it("completa y reabre hitos correctamente", async () => {
+    mocks.state.milestones = [milestoneOne];
+    const { user } = renderPage();
+    await user.click(screen.getByRole("button", { name: "Ver detalle" }));
+    const checkbox = screen.getByRole("checkbox", { name: `Marcar hito como hecho: ${milestoneOne.title}` });
+    await user.click(checkbox);
+    expect(await screen.findByRole("checkbox", { name: `Desmarcar hito como hecho: ${milestoneOne.title}` })).toBeChecked();
+    await user.click(screen.getByRole("checkbox", { name: `Desmarcar hito como hecho: ${milestoneOne.title}` }));
+    expect(await screen.findByRole("checkbox", { name: `Marcar hito como hecho: ${milestoneOne.title}` })).not.toBeChecked();
+  });
+
+  it("usa hitos para el progreso cuando existen aunque las tareas estén incompletas", async () => {
+    mocks.state.milestones = [{ ...milestoneOne, done: true }];
+    mocks.state.tasks = [linkedTask];
+    const { user } = renderPage();
+    expect(screen.getByRole("progressbar", { name: `Progreso de ${baseGoal.title}` })).toHaveAttribute("aria-valuenow", "100");
+    await user.click(screen.getByRole("button", { name: "Ver detalle" }));
+    expect(screen.getByText("El progreso se calcula con hitos.")).toBeInTheDocument();
+    expect(screen.getByText("1 de 1 hitos · 100%")).toBeInTheDocument();
+  });
+
+  it("vincula tareas sin objetivo y mueve tareas desde otro objetivo con aviso", async () => {
+    mocks.state.tasks = [unassignedTask, taskFromOtherGoal];
+    const { user, queryClient } = renderPage();
+    await user.click(screen.getByRole("button", { name: "Ver detalle" }));
+    await user.click(screen.getByRole("button", { name: "Vincular tarea existente" }));
+    await user.selectOptions(screen.getByLabelText("Tarea existente"), unassignedTask.id);
+    await user.click(screen.getByRole("button", { name: "Vincular tarea" }));
+    await waitFor(() => expect(queryClient.getQueryData<Task[]>(["tasks", baseGoal.workspaceId])?.find(item => item.id === unassignedTask.id)?.goal_id).toBe(baseGoal.id));
+    await user.click(screen.getByRole("button", { name: "Vincular tarea existente" }));
+    await user.selectOptions(screen.getByLabelText("Tarea existente"), taskFromOtherGoal.id);
+    expect(screen.getByText("Se moverá desde Correr.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Vincular tarea" }));
+    await waitFor(() => expect(queryClient.getQueryData<Task[]>(["tasks", baseGoal.workspaceId])?.find(item => item.id === taskFromOtherGoal.id)?.goal_id).toBe(baseGoal.id));
+  });
+
+  it("busca tareas y limita las opciones visibles a ocho; Escape cierra el selector", async () => {
+    mocks.state.tasks = Array.from({ length: 10 }, (_, index) => ({ ...unassignedTask, id: `00000000-0000-4000-8000-${String(index + 40).padStart(12, "0")}`, title: `Opción ${index + 1}` }));
+    const { user } = renderPage();
+    await user.click(screen.getByRole("button", { name: "Ver detalle" }));
+    await user.click(screen.getByRole("button", { name: "Vincular tarea existente" }));
+    const selector = screen.getByLabelText("Tarea existente");
+    expect(selector.querySelectorAll("option")).toHaveLength(9);
+    await user.type(screen.getByLabelText("Buscar tarea"), "Opción 10");
+    expect(selector.querySelectorAll("option")).toHaveLength(2);
+    expect(screen.getByRole("option", { name: "Opción 10" })).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByLabelText("Buscar tarea"), { key: "Escape" });
+    expect(screen.queryByLabelText("Buscar tarea")).not.toBeInTheDocument();
+  });
+
+  it("desvincula tareas con rollback si falla la actualización", async () => {
+    mocks.state.tasks = [linkedTask];
+    mocks.taskService.updateTask.mockRejectedValueOnce(new Error("No se pudo desvincular."));
+    const { user, queryClient } = renderPage();
+    await user.click(screen.getByRole("button", { name: "Ver detalle" }));
+    await user.click(screen.getByRole("button", { name: "Desvincular" }));
+    expect(await screen.findByText("No se pudo desvincular.")).toBeInTheDocument();
+    expect(queryClient.getQueryData<Task[]>(["tasks", baseGoal.workspaceId])?.[0]?.goal_id).toBe(baseGoal.id);
+  });
+
+  it("crea una tarea para el objetivo y la refleja en la caché compartida", async () => {
+    const { user, queryClient } = renderPage("/objetivos?estado=activos", true, true);
+    await user.click(screen.getByRole("button", { name: "Ver detalle" }));
+    await user.click(screen.getByRole("button", { name: "Crear tarea para este objetivo" }));
+    await user.type(screen.getByLabelText("Título de la tarea"), "Preparar presentación");
+    await user.click(screen.getByRole("button", { name: "Crear tarea" }));
+    expect(await screen.findByText("Preparar presentación — todo")).toBeInTheDocument();
+    const created = queryClient.getQueryData<Task[]>(["tasks", baseGoal.workspaceId])?.find(item => item.title === "Preparar presentación");
+    expect(created).toMatchObject({ status: "todo", goal_id: baseGoal.id });
+    expect(mocks.taskService.createTask).toHaveBeenCalledWith(expect.objectContaining({ goalId: baseGoal.id, status: "todo", position: 1024 }));
+  });
+
+  it("completa una tarea desde el detalle y actualiza la caché compartida y el progreso", async () => {
+    mocks.state.tasks = [linkedTask];
+    const { user, queryClient } = renderPage("/objetivos?estado=activos", true, true);
+    await user.click(screen.getByRole("button", { name: "Ver detalle" }));
+    expect(screen.getByRole("progressbar", { name: `Progreso de ${baseGoal.title}` })).toHaveAttribute("aria-valuenow", "0");
+    await user.click(screen.getByRole("checkbox", { name: `Completar tarea: ${linkedTask.title}` }));
+    expect(await screen.findByText(`${linkedTask.title} — done`)).toBeInTheDocument();
+    expect(queryClient.getQueryData<Task[]>(["tasks", baseGoal.workspaceId])?.[0]?.status).toBe("done");
+    expect(screen.getByRole("progressbar", { name: `Progreso de ${baseGoal.title}` })).toHaveAttribute("aria-valuenow", "100");
+  });
+
+  it("mantiene objetivos archivados en solo lectura", async () => {
+    mocks.state.goals = [{ ...baseGoal, status: "archived" }];
+    mocks.state.milestones = [milestoneOne];
+    renderPage("/objetivos?estado=archivados");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Ver detalle" }));
+    expect(screen.getByText("Este objetivo está archivado; el detalle es solo lectura.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Nuevo hito" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Vincular tarea existente" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Crear tarea para este objetivo" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Editar hito" })).not.toBeInTheDocument();
+  });
+
+  it("muestra vacíos y errores recuperables aislados en las secciones de hitos y tareas", async () => {
+    const { user, unmount } = renderPage();
+    await user.click(screen.getByRole("button", { name: "Ver detalle" }));
+    expect(screen.getByText("Aún no hay hitos.")).toBeInTheDocument();
+    expect(screen.getByText("Aún no hay tareas vinculadas.")).toBeInTheDocument();
+    unmount();
+    mocks.state.milestoneError = new Error("Error de hitos");
+    mocks.state.taskError = new Error("Error de tareas");
+    const retry = renderPage("/objetivos?estado=activos", false);
+    await user.click(await screen.findByRole("button", { name: "Ver detalle" }));
+    expect(await screen.findByText("Error de hitos")).toBeInTheDocument();
+    expect(await screen.findByText("Error de tareas")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reintentar hitos" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reintentar tareas" })).toBeInTheDocument();
+    retry.unmount();
+  });
+
+  it("aísla tareas vinculables por workspace", async () => {
+    mocks.state.tasks = [{ ...unassignedTask, workspace_id: "00000000-0000-4000-8000-000000000101" }];
+    const { user } = renderPage();
+    await user.click(screen.getByRole("button", { name: "Ver detalle" }));
+    expect(screen.getByText("Aún no hay tareas vinculadas.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Vincular tarea existente" }));
+    expect(screen.getByText("No hay tareas abiertas que coincidan.")).toBeInTheDocument();
+    expect(screen.queryByText(unassignedTask.title)).not.toBeInTheDocument();
+  });
+
+  it("muestra tablas de hitos y tareas no disponibles por sección", async () => {
+    mocks.state.milestoneError = Object.assign(new Error("missing milestones"), { code: "database_not_ready" });
+    mocks.state.taskError = Object.assign(new Error("missing tasks"), { code: "database_not_ready" });
+    const { user } = renderPage("/objetivos?estado=activos", false);
+    await user.click(await screen.findByRole("button", { name: "Ver detalle" }));
+    expect(await screen.findByText("Los hitos no están disponibles todavía.")).toBeInTheDocument();
+    expect(await screen.findByText("Las tareas no están disponibles todavía.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reintentar hitos" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reintentar tareas" })).toBeInTheDocument();
   });
 });
