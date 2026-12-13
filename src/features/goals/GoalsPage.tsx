@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { Button, FormError, Spinner } from "@/components/ui";
 import { GOAL_CATEGORIES, type GoalCategory } from "@/features/goals/constants";
 import { GoalCard } from "@/features/goals/components/GoalCard";
+import { GoalDetail } from "@/features/goals/components/GoalDetail";
 import { GoalForm } from "@/features/goals/components/GoalForm";
 import { useDeleteGoal, useSetGoalStatus, useUpdateGoal, useCreateGoal } from "@/features/goals/hooks/useGoalMutations";
 import { useGoals } from "@/features/goals/hooks/useGoals";
@@ -136,8 +137,7 @@ function GoalsWorkspace(props: GoalsWorkspaceProps) {
   }
 
   const tablesUnavailable = (error: unknown) => typeof error === "object" && error !== null && "code" in error && ["database_not_ready", "PGRST205", "42P01"].includes(String(error.code));
-  const hasQueryError = goalsQuery.isError || milestonesQuery.isError || tasksQuery.isError;
-  const unavailable = (goalsQuery.isError && tablesUnavailable(goalsQuery.error)) || (milestonesQuery.isError && tablesUnavailable(milestonesQuery.error));
+  const goalsUnavailable = goalsQuery.isError && tablesUnavailable(goalsQuery.error);
 
   return <>
     <PageHeader title="Objetivos" description="Define lo que quieres lograr y sigue tu progreso." />
@@ -164,15 +164,17 @@ function GoalsWorkspace(props: GoalsWorkspaceProps) {
         </label>
       </div>
 
-      {unavailable && <FormError>Los objetivos no están disponibles todavía.</FormError>}
-      {!unavailable && hasQueryError && <div className="grid gap-2 rounded-xl border border-line bg-surface p-4" role="alert"><FormError>{goalsQuery.error instanceof Error ? goalsQuery.error.message : milestonesQuery.error instanceof Error ? milestonesQuery.error.message : tasksQuery.error instanceof Error ? tasksQuery.error.message : "No se pudieron cargar los datos de progreso."}</FormError><Button type="button" variant="secondary" onClick={() => { if (goalsQuery.isError) void goalsQuery.refetch(); if (milestonesQuery.isError) void milestonesQuery.refetch(); if (tasksQuery.isError) void tasksQuery.refetch(); }}>Reintentar</Button></div>}
+      {goalsUnavailable && <FormError>Los objetivos no están disponibles todavía.</FormError>}
+      {goalsQuery.isError && !goalsUnavailable && <div className="grid gap-2 rounded-xl border border-line bg-surface p-4" role="alert"><FormError>{goalsQuery.error instanceof Error ? goalsQuery.error.message : "No se pudieron cargar los objetivos."}</FormError><Button type="button" variant="secondary" onClick={() => void goalsQuery.refetch()}>Reintentar objetivos</Button></div>}
 
-      {goalsQuery.isPending || milestonesQuery.isPending || tasksQuery.isPending ? <div className="grid gap-3" aria-label="Cargando objetivos" aria-busy="true"><div className="h-36 animate-pulse rounded-2xl bg-surface-2 motion-reduce:animate-none" /><div className="h-36 animate-pulse rounded-2xl bg-surface-2 motion-reduce:animate-none" /></div> : null}
-      {!goalsQuery.isError && !goalsQuery.isPending && !milestonesQuery.isPending && !tasksQuery.isPending && <div id="goal-list-panel" role="tabpanel" aria-label="Lista de objetivos" className="grid gap-3">
+      {goalsQuery.isPending ? <div className="grid gap-3" aria-label="Cargando objetivos" aria-busy="true"><div className="h-36 animate-pulse rounded-2xl bg-surface-2 motion-reduce:animate-none" /><div className="h-36 animate-pulse rounded-2xl bg-surface-2 motion-reduce:animate-none" /></div> : null}
+      {!goalsQuery.isError && !goalsQuery.isPending && <div id="goal-list-panel" role="tabpanel" aria-label="Lista de objetivos" className="grid gap-3">
         {filteredGoals.length === 0 ? <p className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">{statusFilter === "activos" && categoryFilter === "all" ? "Aún no tienes objetivos activos. Crea el primero." : "No hay objetivos para estos filtros."}</p> : filteredGoals.map(goal => {
           const progress = getGoalProgress({ milestones: milestoneByGoal.get(goal.id) ?? [], tasks: taskByGoal.get(goal.id) ?? [] });
+          const goalMilestones = milestoneByGoal.get(goal.id) ?? [];
+          const progressUnavailable = milestonesQuery.isPending || milestonesQuery.isError || (goalMilestones.length === 0 && (tasksQuery.isPending || tasksQuery.isError));
           const reminder = goal.status === "active" ? getGoalReminder({ goal, today, progress }) : null;
-          return <GoalCard key={goal.id} goal={goal} progress={progress} reminder={reminder} pending={mutationPending} actionError={deleteGoal.isError && deleteGoal.variables === goal.id ? deleteGoal.error.message : setGoalStatus.isError && setGoalStatus.variables?.id === goal.id ? setGoalStatus.error.message : null} onEdit={() => openEdit(goal)} onComplete={() => setGoalStatus.mutateAsync({ id: goal.id, action: "complete" }).then(() => { setAnnouncement("Objetivo marcado como completado."); })} onArchive={() => setGoalStatus.mutateAsync({ id: goal.id, action: "archive" }).then(() => { setAnnouncement("Objetivo archivado."); })} onReopen={() => setGoalStatus.mutateAsync({ id: goal.id, action: "reopen" }).then(() => { setAnnouncement("Objetivo reabierto."); })} onDelete={() => deleteGoal.mutateAsync(goal.id).then(() => { setAnnouncement("Objetivo eliminado."); })} />;
+          return <GoalCard key={goal.id} goal={goal} progress={progress} progressUnavailable={progressUnavailable} reminder={reminder} pending={mutationPending} actionError={deleteGoal.isError && deleteGoal.variables === goal.id ? deleteGoal.error.message : setGoalStatus.isError && setGoalStatus.variables?.id === goal.id ? setGoalStatus.error.message : null} onEdit={() => openEdit(goal)} onComplete={() => setGoalStatus.mutateAsync({ id: goal.id, action: "complete" }).then(() => { setAnnouncement("Objetivo marcado como completado."); })} onArchive={() => setGoalStatus.mutateAsync({ id: goal.id, action: "archive" }).then(() => { setAnnouncement("Objetivo archivado."); })} onReopen={() => setGoalStatus.mutateAsync({ id: goal.id, action: "reopen" }).then(() => { setAnnouncement("Objetivo reabierto."); })} onDelete={() => deleteGoal.mutateAsync(goal.id).then(() => { setAnnouncement("Objetivo eliminado."); })} renderDetail={() => <GoalDetail goal={goal} goals={goalsQuery.data ?? []} workspaceId={workspaceId} today={today} milestones={milestonesQuery.data} milestonesPending={milestonesQuery.isPending} milestonesError={milestonesQuery.error} retryMilestones={() => void milestonesQuery.refetch()} tasks={tasksQuery.data} tasksPending={tasksQuery.isPending} tasksError={tasksQuery.error} retryTasks={() => void tasksQuery.refetch()} />} />;
         })}
       </div>}
     </div>

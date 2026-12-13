@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { goalService } from "@/features/goals/services/goalService";
-import type { CreateGoalInput, CreateMilestoneInput, SetGoalStatusInput, UpdateGoalInput } from "@/features/goals/schemas/goalSchemas";
+import type { CreateGoalInput, CreateMilestoneInput, SetGoalStatusInput, UpdateGoalInput, UpdateMilestoneInput } from "@/features/goals/schemas/goalSchemas";
 import type { Goal, GoalMilestone } from "@/features/goals/types";
 import type { Task } from "@/features/tasks/types";
 
@@ -148,6 +148,73 @@ export function useToggleMilestone(workspaceId: string) {
     },
     onError: (_error, _input, context) => { if (context?.previous) client.setQueryData(key, context.previous); },
     onSuccess: saved => client.setQueryData<GoalMilestone[]>(key, old => old?.map(item => item.id === saved.id ? saved : item)),
+    onSettled: () => Promise.all([client.invalidateQueries({ queryKey: key }), client.invalidateQueries({ queryKey: ["goals", workspaceId] })]),
+  });
+}
+
+export function useUpdateMilestone(workspaceId: string) {
+  const client = useQueryClient();
+  const key = ["milestones", workspaceId] as const;
+  return useMutation({
+    mutationFn: (input: UpdateMilestoneInput) => goalService.updateMilestone(workspaceId, input),
+    onMutate: async input => {
+      await client.cancelQueries({ queryKey: key });
+      const previous = client.getQueryData<GoalMilestone[]>(key);
+      const updatedAt = now();
+      client.setQueryData<GoalMilestone[]>(key, old => old?.map(item => item.id === input.id ? {
+        ...item,
+        ...(input.title !== undefined ? { title: input.title.trim() } : {}),
+        ...(input.dueDate !== undefined ? { dueDate: input.dueDate } : {}),
+        ...(input.position !== undefined ? { position: input.position } : {}),
+        updatedAt,
+      } : item));
+      return { previous } satisfies MilestoneContext;
+    },
+    onError: (_error, _input, context) => { if (context?.previous) client.setQueryData(key, context.previous); },
+    onSuccess: saved => client.setQueryData<GoalMilestone[]>(key, old => old?.map(item => item.id === saved.id ? saved : item)),
+    onSettled: () => Promise.all([client.invalidateQueries({ queryKey: key }), client.invalidateQueries({ queryKey: ["goals", workspaceId] })]),
+  });
+}
+
+export interface MilestonePositionUpdate {
+  id: string;
+  position: number;
+  previousPosition: number;
+}
+
+export function useReorderMilestones(workspaceId: string) {
+  const client = useQueryClient();
+  const key = ["milestones", workspaceId] as const;
+  return useMutation({
+    mutationFn: async (updates: MilestonePositionUpdate[]) => {
+      const persisted: MilestonePositionUpdate[] = [];
+      try {
+        for (const update of updates) {
+          await goalService.updateMilestone(workspaceId, { id: update.id, position: update.position });
+          persisted.push(update);
+        }
+      } catch (error) {
+        for (const update of persisted.reverse()) {
+          try {
+            await goalService.updateMilestone(workspaceId, { id: update.id, position: update.previousPosition });
+          } catch {
+            // La caché siempre se revierte en onError; la compensación remota es de mejor esfuerzo.
+          }
+        }
+        throw error;
+      }
+      return updates;
+    },
+    onMutate: async updates => {
+      await client.cancelQueries({ queryKey: key });
+      const previous = client.getQueryData<GoalMilestone[]>(key);
+      const positions = new Map(updates.map(update => [update.id, update.position]));
+      client.setQueryData<GoalMilestone[]>(key, old => old?.map(item => positions.has(item.id)
+        ? { ...item, position: positions.get(item.id)!, updatedAt: now() }
+        : item));
+      return { previous } satisfies MilestoneContext;
+    },
+    onError: (_error, _updates, context) => { if (context?.previous) client.setQueryData(key, context.previous); },
     onSettled: () => Promise.all([client.invalidateQueries({ queryKey: key }), client.invalidateQueries({ queryKey: ["goals", workspaceId] })]),
   });
 }
