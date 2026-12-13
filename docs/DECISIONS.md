@@ -250,3 +250,11 @@ Lectura por membresía y escritura por autor siguen ADR-023. RLS, triggers `priv
 **Decisión:** El filtro de estado se representa en `?estado=`; valores ausentes o inválidos se normalizan a `activos`. Completar, archivar y reabrir son acciones manuales; el progreso no cambia el estado del objetivo. Eliminar un objetivo borra sus hitos y desvincula sus tareas, que se conservan.
 
 **Consecuencia:** Los filtros se pueden compartir mediante URL, y las tareas conservan su historial al eliminar objetivos. Los hitos y vínculos se gestionarán en F6-T3.
+
+## ADR-032 — Detalle inline de hitos y tareas vinculadas
+
+**Estado:** Aprobada e implementada localmente en F6-T3.
+
+**Decisión:** El detalle se expande dentro de `GoalCard`; hitos y tareas muestran carga, error/recuperación y vacío por separado. Se permite mover una tarea abierta desde otro objetivo y se avisa antes de confirmar el cambio. Los hitos se reordenan mediante posiciones fraccionarias; si falta espacio entre posiciones, se rebalancea la lista.
+
+**Consecuencia:** El detalle conserva contexto y los cambios de tareas se reflejan en la caché compartida con Tareas/Kanban. Objetivos completados o archivados presentan detalle de solo lectura.
