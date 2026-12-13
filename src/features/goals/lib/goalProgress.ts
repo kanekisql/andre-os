@@ -41,7 +41,7 @@ export function getGoalReminder({
   today,
   progress,
 }: {
-  goal: Pick<Goal, "status" | "targetDate">;
+  goal: Pick<Goal, "status" | "targetDate"> & Partial<Pick<Goal, "startDate">>;
   today: string;
   progress?: Pick<GoalProgress, "percent">;
 }): GoalReminder | null {
@@ -49,7 +49,10 @@ export function getGoalReminder({
   const remaining = daysRemaining(goal.targetDate, today);
   if (remaining !== null && remaining < 0) return { type: "overdue", daysRemaining: remaining };
   if (remaining !== null && remaining <= 7) return { type: "due_soon", daysRemaining: remaining };
-  if (progress?.percent === 0) return { type: "no_progress", daysRemaining: remaining };
+  const daysSinceStart = goal.startDate ? daysRemaining(goal.startDate, today) : null;
+  if (progress?.percent === 0 && daysSinceStart !== null && daysSinceStart <= -7) {
+    return { type: "no_progress", daysRemaining: remaining };
+  }
   return null;
 }
 
