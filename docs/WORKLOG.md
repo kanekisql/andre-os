@@ -87,3 +87,5 @@ Los resultados históricos de H2-B y sus comprobaciones remotas, consignados en 
 - No aplicar migraciones ni cambiar Supabase/Vercel sin aprobación explícita del propietario.
 
 - F3-T1 (2026-12-06): migración local de public.tasks, guion RLS manual y documentación de impacto preparados; **no aplicada**. Pendiente revisión y autorización para aplicar.
+
+- F6-T4 (2026-12-12): la tarjeta "Objetivos activos" del Dashboard muestra hasta tres objetivos activos, ordenados por recordatorios derivados y fecha; incluye progreso con fuente, contador de avisos y enlaces a Objetivos. El aviso "Sin avance" exige progreso 0 %, ausencia de aviso por fecha y al menos siete días desde el inicio; si hitos o tareas fallan se muestra progreso parcial con reintento. Verificación local: typecheck correcto; Vitest 55 archivos/398 pruebas correctos; lint 0 errores y exactamente 9 avisos preexistentes de Auth; build correcto (2460 módulos, 2 avisos Rollup en anotaciones de Zod); git diff --check y revisión UTF-8/mojibake correctos.

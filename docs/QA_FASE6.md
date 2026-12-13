@@ -38,3 +38,13 @@ Los errores de servicio y el rollback se cubren automatizadamente con servicios 
 - [ ] En objetivo completado o archivado, comprobar el aviso de solo lectura y que no se ofrecen controles de edición.
 - [ ] Verificar carga, error con reintento, tabla no disponible y vacío de cada sección por separado.
 - [ ] Confirmar aislamiento de tareas e hitos por workspace.
+
+## F6-T4: objetivos activos en Dashboard
+
+- [ ] En Dashboard, revisar que solo aparezcan objetivos activos y en orden: vencidos, próximos por fecha, otros por fecha y creación; mostrar hasta tres y el enlace "Ver todos (N)" cuando corresponda.
+- [ ] Confirmar enlaces de título y creación hacia /objetivos, estado vacío, categoría, barras accesibles y conteo por hitos/tareas.
+- [ ] Comprobar recordatorios textuales para vencido, hoy, mañana y próximos siete días; sin toast, modal ni notificación del navegador; el contador anuncia "N con aviso" discretamente.
+- [ ] Confirmar "Sin avance" solo con 0 %, sin recordatorio por fecha y desde el séptimo día de inicio; a los seis días y sin fecha de inicio no se muestra.
+- [ ] Completar una tarea vinculada desde Prioridades diarias o un hito desde Objetivos y comprobar que el porcentaje se actualiza sin recargar.
+- [ ] Forzar fallo de hitos o tareas y comprobar "Progreso parcial" con reintento; tabla de objetivos no disponible debe mostrar el mensaje de disponibilidad sin romper el Dashboard.
+- [ ] Confirmar que objetivos completados/archivados no aparecen y que NextActionCard conserva su snapshot.
