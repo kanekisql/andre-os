@@ -12,7 +12,7 @@ const task = (id: string, status: Task["status"]): Task => ({
   completed_at: status === "done" ? "2026-01-01T00:00:00Z" : null, position: 0, source_inbox_item_id: null,
   created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
 });
-const goal = (status: "active" | "completed" | "archived" = "active", targetDate: string | null = "2026-12-20") => ({ status, targetDate });
+const goal = (status: "active" | "completed" | "archived" = "active", targetDate: string | null = "2026-12-20", startDate?: string) => ({ status, targetDate, ...(startDate ? { startDate } : {}) });
 
 describe("progreso y recordatorios de objetivos", () => {
   it("deriva progreso de hitos cuando existen y entrega ambos conteos", () => {
@@ -35,9 +35,12 @@ describe("progreso y recordatorios de objetivos", () => {
     expect(getGoalReminder({ goal: goal("active", "2026-12-18"), today: "2026-12-10", progress: { percent: 40 } })).toBeNull();
   });
 
-  it("avisa falta de avance solo cuando el progreso derivado está en cero", () => {
-    expect(getGoalReminder({ goal: goal("active", "2027-01-01"), today: "2026-12-10", progress: { percent: 0 } }))
+  it("avisa falta de avance con cero progreso tras siete días y lo omite antes o sin fecha de inicio", () => {
+    expect(getGoalReminder({ goal: goal("active", "2027-01-01", "2026-12-03"), today: "2026-12-10", progress: { percent: 0 } }))
       .toEqual({ type: "no_progress", daysRemaining: 22 });
+    expect(getGoalReminder({ goal: goal("active", "2027-01-01", "2026-12-04"), today: "2026-12-10", progress: { percent: 0 } })).toBeNull();
+    expect(getGoalReminder({ goal: goal("active", "2027-01-01"), today: "2026-12-10", progress: { percent: 0 } })).toBeNull();
+    expect(getGoalReminder({ goal: goal("active", "2027-01-01", "2026-12-03"), today: "2026-12-10", progress: { percent: 20 } })).toBeNull();
     expect(getGoalReminder({ goal: goal("active", null), today: "2026-12-10", progress: { percent: 50 } })).toBeNull();
   });
 
