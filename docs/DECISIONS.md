@@ -266,3 +266,22 @@ Lectura por membresía y escritura por autor siguen ADR-023. RLS, triggers `priv
 **Decisión:** La tarjeta muestra hasta tres objetivos activos: vencidos, próximos por días restantes y luego por fecha objetivo/creación. Los recordatorios son textuales y derivados; nunca generan notificaciones. "Sin avance" requiere 0 % y al menos siete días desde el inicio, sin aviso de fecha.
 
 **Consecuencia:** Los recordatorios no persisten ni interrumpen el flujo. Si falta la consulta de hitos o tareas, el progreso se marca parcial y se ofrece reintento.
+
+
+## ADR-034 - Filtro por objetivo en Tareas
+
+**Estado:** Aprobada e implementada localmente en F6-T5.
+
+**Decision:** El tablero acepta ?objetivo=<uuid> y ofrece Todos, Sin objetivo y cada objetivo activo. Un valor invalido se normaliza a Todos. Si el filtro esta activo, el arrastre y la persistencia de posiciones quedan deshabilitados y se informa: Quita el filtro para reordenar.
+
+**Consecuencia:** Filtrar permite localizar tareas sin que una operacion de orden altere posiciones. Cambiar el selector actualiza la URL; el filtro no cambia el estado ni el vinculo de una tarea.
+
+## Riesgos y pendientes de Fase 6
+
+- El progreso es derivado del conjunto cargado y no mantiene historial; tareas y hitos se limitan a 500 filas por consulta. No hay paginacion en esta fase.
+- Reordenar hitos realiza varias escrituras y no es atomico.
+- Una tarea se vincula a un solo objetivo.
+- El tope de consulta de hitos es 500; verificar comportamiento y necesidad de paginacion si se supera.
+- Completar objetivos es manual, incluso con progreso del 100 %.
+- La escritura queda restringida al autor por diseno SQL; RLS y grants aun no se verificaron en remoto.
+- Hay cuatro migraciones locales sin aplicar; aplicar en entorno autorizado y en el orden documentado.

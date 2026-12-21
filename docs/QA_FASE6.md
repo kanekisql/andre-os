@@ -48,3 +48,28 @@ Los errores de servicio y el rollback se cubren automatizadamente con servicios 
 - [ ] Completar una tarea vinculada desde Prioridades diarias o un hito desde Objetivos y comprobar que el porcentaje se actualiza sin recargar.
 - [ ] Forzar fallo de hitos o tareas y comprobar "Progreso parcial" con reintento; tabla de objetivos no disponible debe mostrar el mensaje de disponibilidad sin romper el Dashboard.
 - [ ] Confirmar que objetivos completados/archivados no aparecen y que NextActionCard conserva su snapshot.
+
+
+## Cierre F6-T5/T6
+
+Estado local: implementado y cubierto por pruebas automatizadas. No se aplicaron migraciones ni se consulto Supabase remoto. Las cifras de typecheck, suites seriales, lint y build se registraran al completar la verificacion final.
+
+### Checklist manual pendiente en entorno autorizado
+
+- [ ] Con dos cuentas del mismo workspace, validar lectura de goals, milestones y tasks.goal_id segun membresia y escritura solo por autor.
+- [ ] Validar en dos workspaces que goals, hitos y tareas vinculadas no se mezclen.
+- [ ] Tras aplicar las migraciones locales en orden, comprobar FK tasks.goal_id, desvinculacion al borrar objetivo, RLS/policies/grants y error de tablas ausentes.
+- [ ] Comprobar selector de objetivo, badge de tarea, filtros URL, orden y arrastre deshabilitado con filtro.
+
+### Hallazgos
+
+El progreso se deriva de los hitos si existen; al borrar todos, pasa a tareas vinculadas. Completar un objetivo continua siendo manual. El filtro por objetivo mantiene posiciones intactas y bloquea el arrastre mientras esta activo.
+
+
+### Verificacion ejecutada en 2026-12-21
+
+- typecheck: correcto (tsc --noEmit).
+- Suite completa serial: primera corrida 56 archivos y 409 pruebas aprobadas (397.01 s). Segunda corrida 56 archivos y 409 pruebas aprobadas (385.77 s).
+- lint: 0 errores y exactamente 9 avisos, todos preexistentes en Auth.
+- build: correcto, 2460 modulos; dos avisos Rollup por anotaciones PURE en Zod.
+- git diff --check: correcto. Revision UTF-8 por round-trip: 14 archivos validos, sin patrones comunes de mojibake.

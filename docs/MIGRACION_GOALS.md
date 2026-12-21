@@ -32,3 +32,8 @@ Requiere autorización y respaldo. Reversión destructiva sugerida, en ese orden
 ## Riesgos y pendientes
 
 El progreso depende de la carga de datos disponible en el cliente. Los recordatorios son derivados y no envían notificaciones; su presentación pertenece a F6-T3/T4. La visibilidad/escritura RLS no se verificó contra una base remota.
+
+
+## Dependencias y ALTER de tasks
+
+Orden local requerido: tasks -> daily_priorities -> calendar_events -> goals. Esta migracion permanece NO APLICADA. Incluye ALTER TABLE public.tasks ADD COLUMN goal_id uuid NULL REFERENCES public.goals(id) ON DELETE SET NULL, con guardas idempotentes en el SQL, su indice parcial y grants de columna. No aplicar antes de existir las tres tablas anteriores ni desde este checklist.
