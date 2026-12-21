@@ -2,9 +2,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TaskBoard, TaskLimitNotice } from "@/features/tasks/components/TaskBoard";
 import type { Task } from "@/features/tasks/types";
+import type { Goal } from "@/features/goals/types";
 
 const mocked = vi.hoisted(() => ({
   listTasks: vi.fn(),
@@ -12,15 +14,18 @@ const mocked = vi.hoisted(() => ({
   updateTask: vi.fn(),
   deleteTask: vi.fn(),
   moveTask: vi.fn(),
+  listGoals: vi.fn(),
 }));
 vi.mock("@/features/tasks/services/taskService", () => ({ taskService: mocked }));
+vi.mock("@/features/goals/services/goalService", () => ({ goalService: { listGoals: mocked.listGoals } }));
 vi.mock("@/features/tasks/components/TaskCard", () => ({
-  TaskCard: ({ task, onEdit, onDelete, onMove, isMoving, onDragStartTask, onDragEndTask }: {
+  TaskCard: ({ task, onEdit, onDelete, onMove, isMoving, disableDrag, onDragStartTask, onDragEndTask }: {
     task: Task;
     onEdit: () => void;
     onDelete: () => Promise<void>;
     onMove: (status: Task["status"]) => void;
     isMoving: boolean;
+    disableDrag?: boolean;
     onDragStartTask: (taskId: string) => void;
     onDragEndTask: () => void;
   }) => {
@@ -36,7 +41,7 @@ vi.mock("@/features/tasks/components/TaskCard", () => ({
       <li
         data-task-card="true"
         data-task-id={task.id}
-        draggable={!confirming && !isMoving}
+        draggable={!confirming && !isMoving && !disableDrag}
         onDragStart={startDrag}
         onDragEnd={onDragEndTask}
       >
@@ -57,6 +62,8 @@ vi.mock("@/features/tasks/components/TaskCard", () => ({
 
 const workspaceId = "123e4567-e89b-42d3-a456-426614174000";
 const taskId = "123e4567-e89b-42d3-a456-426614174010";
+const goalId = "123e4567-e89b-42d3-a456-426614174020";
+const makeGoal = (id = goalId): Goal => ({ id, workspaceId, createdBy: "user-1", title: "Proyecto anual", description: null, category: "Trabajo", startDate: "2026-01-01", targetDate: null, status: "active", completedAt: null, archivedAt: null, createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z" });
 function makeDataTransfer(): DataTransfer {
   const values = new Map<string, string>();
   const types: string[] = [];
@@ -120,10 +127,15 @@ function makeTask(id: string, status: Task["status"] = "todo", position = 1024):
   };
 }
 
-function renderBoard() {
+function renderBoard(initialEntry = "/tareas") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  const view = render(<QueryClientProvider client={client}><TaskBoard workspaceId={workspaceId} timezone="America/Lima" /></QueryClientProvider>);
+  const view = render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[initialEntry]}><><TaskBoard workspaceId={workspaceId} timezone="America/Lima" /><LocationText /></></MemoryRouter></QueryClientProvider>);
   return { client, ...view };
+}
+
+function LocationText() {
+  const location = useLocation();
+  return <span data-testid="location">{location.pathname}{location.search}</span>;
 }
 
 describe("tablero de tareas", () => {
@@ -134,6 +146,7 @@ describe("tablero de tareas", () => {
     mocked.updateTask.mockImplementation(async input => ({ ...makeTask("task-1"), title: input.title ?? "Tarea task-1" }));
     mocked.deleteTask.mockResolvedValue(undefined);
     mocked.moveTask.mockImplementation(async input => makeTask("task-1", input.status, input.position));
+    mocked.listGoals.mockResolvedValue([]);
   });
 
   it("muestra cargando mientras consulta tareas", () => {
@@ -391,5 +404,26 @@ describe("tablero de tareas", () => {
     expect(screen.queryByText("Mostrando las primeras 500 tareas.")).not.toBeInTheDocument();
     rerender(<TaskLimitNotice count={500} />);
     expect(screen.getByText("Mostrando las primeras 500 tareas.")).toBeInTheDocument();
+  });
+
+  it("restaura el filtro por objetivo desde la URL y desactiva el arrastre mientras filtra", async () => {
+    mocked.listGoals.mockResolvedValue([makeGoal()]);
+    mocked.listTasks.mockResolvedValue([{ ...makeTask("task-linked"), goal_id: goalId }, makeTask("task-free")]);
+    renderBoard(`/tareas?objetivo=${goalId}`);
+    expect(await screen.findByRole("heading", { name: "Tarea task-linked" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Tarea task-free" })).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Objetivo" })).toHaveValue(goalId);
+    expect(screen.getByTestId("location")).toHaveTextContent(`/tareas?objetivo=${goalId}`);
+    await waitFor(() => expect(document.body.textContent).toContain("Quita el filtro para reordenar"));
+    expect(document.querySelector(`[data-task-id="task-linked"]`)).toHaveAttribute("draggable", "false");
+  });
+
+  it("normaliza a todos un filtro de objetivo inválido en la URL", async () => {
+    mocked.listGoals.mockResolvedValue([makeGoal()]);
+    mocked.listTasks.mockResolvedValue([{ ...makeTask("task-linked"), goal_id: goalId }, makeTask("task-free")]);
+    renderBoard("/tareas?objetivo=desconocido");
+    expect(await screen.findByRole("heading", { name: "Tarea task-linked" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Tarea task-free" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/tareas"));
   });
 });

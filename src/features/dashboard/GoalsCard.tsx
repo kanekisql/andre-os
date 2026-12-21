@@ -8,6 +8,7 @@ import type { Goal } from "@/features/goals/types";
 import { useProfile } from "@/features/profile/hooks/useProfile";
 import { useTasks } from "@/features/tasks/hooks/useTasks";
 import { useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { getTodayISO } from "@/lib/date";
 
 interface GoalSummary {
@@ -77,6 +78,35 @@ export function GoalsCard() {
   const goalsQuery = useGoals(workspaceId);
   const milestonesQuery = useMilestones(workspaceId);
   const tasksQuery = useTasks(workspaceId);
+  const milestoneData = milestonesQuery.data;
+  const taskData = tasksQuery.data;
+  const goals = useMemo(() => (goalsQuery.data ?? []).filter(goal => goal.status === "active"), [goalsQuery.data]);
+  const milestonesByGoal = useMemo(() => {
+    const grouped = new Map<string, NonNullable<typeof milestoneData>>();
+    for (const milestone of milestoneData ?? []) {
+      const items = grouped.get(milestone.goalId) ?? [];
+      items.push(milestone);
+      grouped.set(milestone.goalId, items);
+    }
+    return grouped;
+  }, [milestoneData]);
+  const tasksByGoal = useMemo(() => {
+    const grouped = new Map<string, NonNullable<typeof taskData>>();
+    for (const task of taskData ?? []) {
+      if (!task.goal_id) continue;
+      const items = grouped.get(task.goal_id) ?? [];
+      items.push(task);
+      grouped.set(task.goal_id, items);
+    }
+    return grouped;
+  }, [taskData]);
+  const partialProgress = milestonesQuery.isError || tasksQuery.isError;
+  const summaries = useMemo(() => goals.map(goal => {
+    const progress = getGoalProgress({ milestones: milestonesByGoal.get(goal.id) ?? [], tasks: tasksByGoal.get(goal.id) ?? [] });
+    const reminder = getGoalReminder({ goal, today, progress: partialProgress ? undefined : progress });
+    return { goal, progress, reminder };
+  }).sort((first, second) => compareGoals(first, second, today)), [goals, milestonesByGoal, partialProgress, tasksByGoal, today]);
+  const remindersCount = summaries.filter(summary => summary.reminder !== null).length;
 
   function retryGoals() {
     void Promise.all([queryClient.invalidateQueries({ queryKey: ["profile"] }), goalsQuery.refetch()]);
@@ -103,18 +133,6 @@ export function GoalsCard() {
     return <Card className="motion-reduce:animate-none"><CardHeader title="Objetivos activos" icon={Target} /><LoadingGoals /></Card>;
   }
 
-  const goals = (goalsQuery.data ?? []).filter(goal => goal.status === "active");
-  const milestones = milestonesQuery.data ?? [];
-  const tasks = tasksQuery.data ?? [];
-  const partialProgress = milestonesQuery.isError || tasksQuery.isError;
-  const summaries = goals.map(goal => {
-    const goalMilestones = milestones.filter(milestone => milestone.goalId === goal.id);
-    const goalTasks = tasks.filter(task => task.goal_id === goal.id);
-    const progress = getGoalProgress({ milestones: goalMilestones, tasks: goalTasks });
-    const reminder = getGoalReminder({ goal, today, progress: partialProgress ? undefined : progress });
-    return { goal, progress, reminder };
-  }).sort((first, second) => compareGoals(first, second, today));
-  const remindersCount = summaries.filter(summary => summary.reminder !== null).length;
   const partialMessages = [
     milestonesQuery.isError ? (isTableUnavailable(milestonesQuery.error) ? "Los hitos no están disponibles." : "No se pudieron cargar los hitos.") : null,
     tasksQuery.isError ? (isTableUnavailable(tasksQuery.error) ? "Las tareas no están disponibles." : "No se pudieron cargar las tareas.") : null,

@@ -87,19 +87,26 @@ function GoalsWorkspace(props: GoalsWorkspaceProps) {
     const tab = statusTabs.find(item => item.value === statusFilter);
     return (tab?.status === null || goal.status === tab?.status) && (categoryFilter === "all" || goal.category === categoryFilter);
   }), [categoryFilter, goalsQuery.data, statusFilter]);
-  const milestoneByGoal = new Map<string, NonNullable<typeof milestonesQuery.data>>();
-  for (const milestone of milestones ?? []) {
-    const current = milestoneByGoal.get(milestone.goalId) ?? [];
-    current.push(milestone);
-    milestoneByGoal.set(milestone.goalId, current);
-  }
-  const taskByGoal = new Map<string, NonNullable<typeof tasksQuery.data>>();
-  for (const task of tasks ?? []) {
-    if (!task.goal_id) continue;
-    const current = taskByGoal.get(task.goal_id) ?? [];
-    current.push(task);
-    taskByGoal.set(task.goal_id, current);
-  }
+  const milestoneByGoal = useMemo(() => {
+    const result = new Map<string, NonNullable<typeof milestones>>();
+    for (const milestone of milestones ?? []) {
+      const grouped = result.get(milestone.goalId) ?? [];
+      grouped.push(milestone);
+      result.set(milestone.goalId, grouped);
+    }
+    return result;
+  }, [milestones]);
+  const taskByGoal = useMemo(() => {
+    const result = new Map<string, NonNullable<typeof tasks>>();
+    for (const task of tasks ?? []) {
+      if (task.goal_id) {
+        const grouped = result.get(task.goal_id) ?? [];
+        grouped.push(task);
+        result.set(task.goal_id, grouped);
+      }
+    }
+    return result;
+  }, [tasks]);
 
   async function saveGoal(values: Parameters<Parameters<typeof GoalForm>[0]["onSave"]>[0]) {
     setFormError(null);

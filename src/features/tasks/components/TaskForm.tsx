@@ -10,6 +10,7 @@ import {
 } from "@/features/tasks/schemas/taskSchemas";
 import { mapSupabaseError } from "@/lib/errors/mapSupabaseError";
 import { AppError } from "@/lib/errors/AppError";
+import { useGoals } from "@/features/goals/hooks/useGoals";
 
 interface TaskFormCommon {
   onCancel: () => void;
@@ -39,10 +40,14 @@ export function TaskForm(props: TaskFormProps) {
   const initialDescription = props.mode === "edit" ? props.task.description ?? "" : props.initialValues?.description ?? "";
   const initialPriority = props.mode === "edit" ? props.task.priority : "medium";
   const initialDueDate = props.mode === "edit" ? props.task.due_date ?? "" : "";
+  const workspaceId = props.mode === "create" ? props.workspaceId : props.task.workspace_id;
+  const goalsQuery = useGoals(workspaceId);
+  const goalsAvailable = !goalsQuery.isPending && !goalsQuery.isError;
   const [title, setTitle] = useState(initialTitle);
   const [description, setDescription] = useState(initialDescription);
   const [priority, setPriority] = useState<TaskPriority>(initialPriority);
   const [dueDate, setDueDate] = useState(initialDueDate);
+  const [goalId, setGoalId] = useState<string | null>(props.mode === "edit" ? props.task.goal_id ?? null : null);
   const [status, setStatus] = useState<TaskStatus>(props.mode === "create" ? props.initialStatus ?? "todo" : "todo");
   const [error, setError] = useState("");
   const [attempted, setAttempted] = useState(false);
@@ -55,17 +60,18 @@ export function TaskForm(props: TaskFormProps) {
   }, []);
 
   const createParsed = props.mode === "create"
-    ? createTaskSchema.safeParse({ workspaceId: props.workspaceId, title, description, priority, dueDate: dueDate || null, status })
+    ? createTaskSchema.safeParse({ workspaceId: props.workspaceId, title, description, priority, dueDate: dueDate || null, status, ...(goalsAvailable ? { goalId } : {}) })
     : null;
   const updateParsed = props.mode === "edit"
-    ? updateTaskSchema.safeParse({ id: props.task.id, title, description, priority, dueDate: dueDate || null })
+    ? updateTaskSchema.safeParse({ id: props.task.id, title, description, priority, dueDate: dueDate || null, ...(goalsAvailable ? { goalId } : {}) })
     : null;
   const dirty = props.mode === "create"
     ? Boolean(title.trim())
     : title.trim() !== props.task.title
       || description.trim() !== (props.task.description ?? "")
       || priority !== props.task.priority
-      || (dueDate || null) !== props.task.due_date;
+      || (dueDate || null) !== props.task.due_date
+      || (goalsAvailable && goalId !== (props.task.goal_id ?? null));
   const valid = props.mode === "create" ? createParsed?.success === true : updateParsed?.success === true;
   const issues = props.mode === "create"
     ? createParsed && !createParsed.success ? createParsed.error.issues : []
@@ -176,6 +182,15 @@ export function TaskForm(props: TaskFormProps) {
         </div>
       </div>
 
+      {goalsAvailable ? <div className="grid gap-1.5">
+        <label htmlFor={`${idPrefix}-goal`} className="text-sm font-medium text-ink">Objetivo</label>
+        <select id={`${idPrefix}-goal`} name="goalId" value={goalId ?? ""} onChange={event => setGoalId(event.target.value || null)} onKeyDown={handleKeys} className={controlClass}>
+          <option value="">Sin objetivo</option>
+          {(goalsQuery.data ?? []).filter(goal => goal.status === "active" || (props.mode === "edit" && goal.id === props.task.goal_id)).map(goal => <option key={goal.id} value={goal.id} disabled={goal.status !== "active"}>{goal.title}{goal.status !== "active" ? ` (${goal.status === "completed" ? "completado" : "archivado"})` : ""}</option>)}
+          {props.mode === "edit" && props.task.goal_id && !(goalsQuery.data ?? []).some(goal => goal.id === props.task.goal_id) && <option value={props.task.goal_id} disabled>Objetivo no disponible</option>}
+        </select>
+      </div> : goalsQuery.isError && <p className="text-xs text-muted" role="status">{isGoalTableUnavailable(goalsQuery.error) ? "Los objetivos no están disponibles todavía." : "No se pudieron cargar los objetivos."} La tarea se guardará sin cambiar su objetivo.</p>}
+
       {props.mode === "create" && (
         <div className="grid gap-1.5">
           <label htmlFor={`${idPrefix}-status`} className="text-sm font-medium text-ink">Columna inicial</label>
@@ -193,4 +208,8 @@ export function TaskForm(props: TaskFormProps) {
       </div>
     </form>
   );
+}
+
+function isGoalTableUnavailable(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "code" in error && ["database_not_ready", "PGRST205", "42P01"].includes(String(error.code));
 }

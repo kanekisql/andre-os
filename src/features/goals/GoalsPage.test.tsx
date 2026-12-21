@@ -63,6 +63,8 @@ function renderPage(path = "/objetivos?estado=activos", seedCache = true, showTa
 }
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-12T16:00:00.000Z"));
   mocks.state.goals = [baseGoal, otherGoal];
   mocks.state.milestones = [];
   mocks.state.tasks = [];
@@ -146,7 +148,7 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => vi.clearAllMocks());
+afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); });
 
 describe("GoalsPage", () => {
   it("crea un objetivo válido con hoy de la zona del perfil y valores del formulario", async () => {

@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { Link } from "react-router-dom";
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, Target, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui";
 import { TASK_PRIORITY_LABELS, TASK_STATUSES, TASK_STATUS_LABELS } from "@/features/tasks/constants";
 import { formatDueDate, getTodayISO } from "@/lib/date";
 import { isTaskOverdue } from "@/features/tasks/lib/taskDates";
 import { TASK_DRAG_DATA_TYPE } from "@/features/tasks/lib/taskDrop";
 import type { Task, TaskStatus } from "@/features/tasks/types";
+import type { Goal } from "@/features/goals/types";
 
 interface TaskCardProps {
   task: Task;
+  goal?: Goal;
+  goalsLoading?: boolean;
+  disableDrag?: boolean;
   timezone: string;
   onEdit: () => void;
   onDelete: () => Promise<void>;
@@ -28,6 +32,9 @@ const priorityStyles = {
 
 export function TaskCard({
   task,
+  goal,
+  goalsLoading = false,
+  disableDrag = false,
   timezone,
   onEdit,
   onDelete,
@@ -70,7 +77,7 @@ export function TaskCard({
   }
 
   function startDrag(event: DragEvent<HTMLLIElement>) {
-    if (isEditing || confirming || isMoving) {
+    if (isEditing || confirming || isMoving || disableDrag) {
       event.preventDefault();
       return;
     }
@@ -94,7 +101,7 @@ export function TaskCard({
     <li
       data-task-card="true"
       data-task-id={task.id}
-      draggable={!isEditing && !confirming && !isMoving}
+      draggable={!isEditing && !confirming && !isMoving && !disableDrag}
       onDragStart={startDrag}
       onDragEnd={endDrag}
       className={`rounded-xl border border-line bg-surface p-3 transition-colors hover:border-brand/40 focus-within:border-brand/50 sm:p-4 ${dragging || isMoving ? "opacity-60" : ""}`}
@@ -127,6 +134,11 @@ export function TaskCard({
             </span>
           )}
           {completedTitle && <time className="text-xs text-muted" dateTime={task.completed_at ?? undefined} title={completedTitle}>Completada</time>}
+          {task.goal_id && goalsLoading && <span aria-hidden="true" className="h-5 w-24 animate-pulse rounded-full bg-surface-2 motion-reduce:animate-none" />}
+          {task.goal_id && goal && <Link to="/objetivos" title={goal.title} aria-label={`Objetivo: ${goal.title}`} className={`inline-flex max-w-44 items-center gap-1 truncate rounded-full border border-line bg-surface-2 px-2.5 py-0.5 text-xs text-muted hover:text-ink ${goal.status !== "active" ? "opacity-60" : ""}`}>
+            <Target size={12} aria-hidden="true" className="shrink-0" />
+            <span className="truncate">{goal.title}</span>
+          </Link>}
           {task.source_inbox_item_id && (
             <Link className="rounded-full border border-line bg-surface-2 px-2.5 py-0.5 text-xs text-muted hover:text-ink" to="/bandeja">
               Desde la Bandeja

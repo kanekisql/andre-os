@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { TaskCard } from "@/features/tasks/components/TaskCard";
 import { TASK_DRAG_DATA_TYPE } from "@/features/tasks/lib/taskDrop";
 import type { Task } from "@/features/tasks/types";
+import type { Goal } from "@/features/goals/types";
 
 const task: Task = {
   id: "task-id", workspace_id: "workspace", title: "Revisar propuesta", description: "Descripción de la tarea", status: "todo", priority: "high",
@@ -138,5 +139,31 @@ describe("tarjeta de tarea", () => {
     fireEvent.click(confirm);
     fireEvent.click(confirm);
     await waitFor(() => expect(onDelete).toHaveBeenCalledTimes(1));
+  });
+});
+
+
+describe("insignia de objetivo en TaskCard", () => {
+  const goal: Goal = {
+    id: "goal-id", workspaceId: "workspace", createdBy: "user-1", title: "Preparar informe anual para el equipo", description: null,
+    category: "Trabajo", startDate: "2026-12-01", targetDate: null, status: "completed", completedAt: "2026-12-02T00:00:00Z",
+    archivedAt: null, createdAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-02T00:00:00Z",
+  };
+  it("muestra el nombre completo accesible y aten?a objetivos no activos", () => {
+    render(<MemoryRouter><TaskCard task={{ ...task, goal_id: goal.id }} goal={goal} timezone="UTC" onEdit={vi.fn()} onDelete={vi.fn(async () => undefined)} onMove={vi.fn()} /></MemoryRouter>);
+    const badge = screen.getByRole("link", { name: "Objetivo: " + goal.title });
+    expect(badge).toHaveAttribute("href", "/objetivos");
+    expect(badge).toHaveAttribute("title", goal.title);
+    expect(badge).toHaveClass("opacity-60");
+  });
+  it("reserva el espacio de la insignia mientras carga la lista de objetivos", () => {
+    render(<MemoryRouter><TaskCard task={{ ...task, goal_id: "goal-id" }} goalsLoading timezone="UTC" onEdit={vi.fn()} onDelete={vi.fn(async () => undefined)} onMove={vi.fn()} /></MemoryRouter>);
+    expect(screen.getByRole("heading", { name: "Revisar propuesta" })).toBeInTheDocument();
+    expect(document.querySelector("li > article span.animate-pulse")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Objetivo:/ })).not.toBeInTheDocument();
+  });
+  it("omite una insignia si el objetivo ya no existe", () => {
+    render(<MemoryRouter><TaskCard task={{ ...task, goal_id: "missing" }} timezone="UTC" onEdit={vi.fn()} onDelete={vi.fn(async () => undefined)} onMove={vi.fn()} /></MemoryRouter>);
+    expect(screen.queryByRole("link", { name: /Objetivo:/ })).not.toBeInTheDocument();
   });
 });

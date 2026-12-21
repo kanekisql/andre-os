@@ -1,4 +1,5 @@
-import { Fragment, useRef, useState, type DragEvent as ReactDragEvent } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Plus, Rows3 } from "lucide-react";
 import { Button, Card, EmptyState, FormError, Spinner } from "@/components/ui";
 import { TASK_STATUSES, TASK_STATUS_LABELS, TASKS_LIST_LIMIT } from "@/features/tasks/constants";
@@ -14,6 +15,7 @@ import { groupByStatus } from "@/features/tasks/lib/taskPosition";
 import { mapSupabaseError } from "@/lib/errors/mapSupabaseError";
 import { AppError } from "@/lib/errors/AppError";
 import type { Task, TaskStatus } from "@/features/tasks/types";
+import { useGoals } from "@/features/goals/hooks/useGoals";
 
 interface TaskBoardProps {
   workspaceId: string;
@@ -31,6 +33,8 @@ function errorMessage(error: unknown): string {
 
 export function TaskBoard({ workspaceId, timezone }: TaskBoardProps) {
   const query = useTasks(workspaceId);
+  const goalsQuery = useGoals(workspaceId);
+  const [searchParams, setSearchParams] = useSearchParams();
   const create = useCreateTask(workspaceId);
   const update = useUpdateTask(workspaceId);
   const remove = useDeleteTask(workspaceId);
@@ -43,6 +47,25 @@ export function TaskBoard({ workspaceId, timezone }: TaskBoardProps) {
   const [movingTaskIds, setMovingTaskIds] = useState<Set<string>>(() => new Set());
   const [announcement, setAnnouncement] = useState("");
   const draggingTaskIdRef = useRef<string | null>(null);
+  const activeGoals = useMemo(() => (goalsQuery.data ?? []).filter(goal => goal.status === "active"), [goalsQuery.data]);
+  const requestedGoal = searchParams.get("objetivo");
+  const goalFilter = requestedGoal && (requestedGoal === "sin-objetivo" || activeGoals.some(goal => goal.id === requestedGoal) || goalsQuery.isPending)
+    ? requestedGoal
+    : "all";
+  const goalFilterActive = goalFilter !== "all";
+  const tasks = useMemo(() => query.data ?? [], [query.data]);
+  const goalsById = useMemo(() => new Map((goalsQuery.data ?? []).map(goal => [goal.id, goal] as const)), [goalsQuery.data]);
+  const filteredTasks = useMemo(() => tasks.filter(task => goalFilter === "all"
+    ? true
+    : goalFilter === "sin-objetivo" ? !task.goal_id : task.goal_id === goalFilter), [goalFilter, tasks]);
+  const groups = useMemo(() => groupByStatus(filteredTasks), [filteredTasks]);
+  useEffect(() => {
+    if (!goalsQuery.isPending && requestedGoal && goalFilter === "all") setSearchParams(previous => {
+      const next = new URLSearchParams(previous);
+      next.delete("objetivo");
+      return next;
+    }, { replace: true });
+  }, [goalFilter, goalsQuery.isPending, requestedGoal, setSearchParams]);
 
   if (query.isPending) return <Spinner label="Cargando tus tareas" />;
   if (query.isError && !query.data) {
@@ -54,8 +77,6 @@ export function TaskBoard({ workspaceId, timezone }: TaskBoardProps) {
     );
   }
 
-  const tasks = query.data ?? [];
-  const groups = groupByStatus(tasks);
   const mutationError = create.isError ? create.error
     : update.isError ? update.error
       : remove.isError ? remove.error
@@ -80,6 +101,7 @@ export function TaskBoard({ workspaceId, timezone }: TaskBoardProps) {
   }
 
   function startDragging(taskId: string) {
+    if (goalFilterActive) return;
     draggingTaskIdRef.current = taskId;
     setDraggingTaskId(taskId);
   }
@@ -99,6 +121,7 @@ export function TaskBoard({ workspaceId, timezone }: TaskBoardProps) {
   }
 
   function handleDragOver(status: TaskStatus, event: ReactDragEvent<HTMLElement>) {
+    if (goalFilterActive) return;
     if (!isTaskDrag(event)) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = "move";
@@ -132,6 +155,7 @@ export function TaskBoard({ workspaceId, timezone }: TaskBoardProps) {
   }
 
   function handleDrop(status: TaskStatus, event: ReactDragEvent<HTMLElement>) {
+    if (goalFilterActive) return;
     if (!isTaskDrag(event)) return;
     event.preventDefault();
     const movingId = event.dataTransfer.getData(TASK_DRAG_DATA_TYPE);
@@ -172,6 +196,22 @@ export function TaskBoard({ workspaceId, timezone }: TaskBoardProps) {
         </Button>
       </div>
 
+      <div className="grid gap-1.5 sm:max-w-sm">
+        <label htmlFor="tasks-goal-filter" className="text-sm font-medium text-ink">Objetivo</label>
+        <select id="tasks-goal-filter" value={goalFilter} disabled={goalsQuery.isError || goalsQuery.isPending} onChange={event => setSearchParams(previous => {
+          const next = new URLSearchParams(previous);
+          if (event.target.value === "all") next.delete("objetivo");
+          else next.set("objetivo", event.target.value);
+          return next;
+        })} className="w-full rounded-xl border border-line bg-canvas px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40">
+          <option value="all">Todos</option>
+          <option value="sin-objetivo">Sin objetivo</option>
+          {activeGoals.map(goal => <option key={goal.id} value={goal.id}>{goal.title}</option>)}
+        </select>
+        {goalsQuery.isError && <p className="text-xs text-muted" role="status">El filtro por objetivo no está disponible ahora.</p>}
+      </div>
+      {goalFilterActive && <p className="text-xs text-muted" role="status">Quita el filtro para reordenar.</p>}
+
       <p className="sr-only" aria-live="polite">{announcement}</p>
 
       {mutationError && (
@@ -199,12 +239,12 @@ export function TaskBoard({ workspaceId, timezone }: TaskBoardProps) {
         </Card>
       )}
 
-      {tasks.length === 0 ? (
+      {filteredTasks.length === 0 ? (
         <Card>
           <EmptyState
             icon={Rows3}
-            title="Aún no tienes tareas"
-            description="Crea una tarea para empezar a organizar tu trabajo. En una fase posterior también podrás convertir ideas de la Bandeja."
+            title={tasks.length === 0 ? "Aún no tienes tareas" : "No hay tareas para este objetivo"}
+            description={tasks.length === 0 ? "Crea una tarea para empezar a organizar tu trabajo. En una fase posterior también podrás convertir ideas de la Bandeja." : "Elige otro objetivo o quita el filtro para ver más tareas."}
           />
         </Card>
       ) : (
@@ -249,6 +289,9 @@ export function TaskBoard({ workspaceId, timezone }: TaskBoardProps) {
                         ) : (
                           <TaskCard
                             task={task}
+                            goal={task.goal_id ? goalsById.get(task.goal_id) : undefined}
+                            goalsLoading={Boolean(task.goal_id && goalsQuery.isPending)}
+                            disableDrag={goalFilterActive}
                             timezone={timezone}
                             isMoving={movingTaskIds.has(task.id)}
                             onDragStartTask={startDragging}

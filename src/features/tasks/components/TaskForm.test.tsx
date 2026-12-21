@@ -1,8 +1,11 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TaskForm } from "@/features/tasks/components/TaskForm";
 import type { Task } from "@/features/tasks/types";
+
+const goalsMock = vi.hoisted(() => ({ data: [] as Array<{ id: string; title: string; status: string }>, isPending: false as boolean, isError: false as boolean, error: null as unknown }));
+vi.mock("@/features/goals/hooks/useGoals", () => ({ useGoals: () => goalsMock }));
 
 const workspaceId = "123e4567-e89b-42d3-a456-426614174000";
 const task: Task = {
@@ -12,6 +15,13 @@ const task: Task = {
 };
 
 describe("formulario de tareas", () => {
+  beforeEach(() => {
+    goalsMock.data = [];
+    goalsMock.isPending = false;
+    goalsMock.isError = false;
+    goalsMock.error = null;
+  });
+
   it("muestra contadores y valida los límites de título y descripción", async () => {
     render(<TaskForm mode="create" workspaceId={workspaceId} onSave={vi.fn(async () => undefined)} onCancel={vi.fn()} />);
     const title = screen.getByLabelText("Título");
@@ -26,7 +36,7 @@ describe("formulario de tareas", () => {
   });
 
   it("no guarda un título vacío y muestra el mensaje validado", async () => {
-    const onSave = vi.fn(async () => undefined);
+    const onSave = vi.fn(async (input: unknown) => { void input; });
     render(<TaskForm mode="create" workspaceId={workspaceId} onSave={onSave} onCancel={vi.fn()} />);
     const title = screen.getByLabelText("Título");
     fireEvent.keyDown(title, { key: "Enter", ctrlKey: true });
@@ -84,5 +94,41 @@ describe("formulario de tareas", () => {
     render(<TaskForm mode="create" workspaceId={workspaceId} onSave={vi.fn(async () => undefined)} onCancel={onCancel} />);
     fireEvent.keyDown(screen.getByLabelText("Título"), { key: "Escape" });
     expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("crea una tarea vinculada al objetivo activo elegido", async () => {
+    goalsMock.data = [{ id: "123e4567-e89b-42d3-a456-426614174020", title: "Preparar examen", status: "active" }];
+    const onSave = vi.fn(async () => undefined);
+    render(<TaskForm mode="create" workspaceId={workspaceId} onSave={onSave} onCancel={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("Título"), { target: { value: "Estudiar" } });
+    await userEvent.setup().selectOptions(screen.getByLabelText("Objetivo"), "123e4567-e89b-42d3-a456-426614174020");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ goalId: "123e4567-e89b-42d3-a456-426614174020" })));
+  });
+
+  it("conserva como opción deshabilitada un objetivo completado y permite desvincularlo", async () => {
+    const goalId = "123e4567-e89b-42d3-a456-426614174020";
+    goalsMock.data = [{ id: goalId, title: "Objetivo cerrado", status: "completed" }];
+    const onSave = vi.fn(async () => undefined);
+    render(<TaskForm mode="edit" task={{ ...task, goal_id: goalId }} onSave={onSave} onCancel={vi.fn()} />);
+    const select = screen.getByLabelText("Objetivo");
+    expect(select).toHaveValue(goalId);
+    expect(screen.getByRole("option", { name: "Objetivo cerrado (completado)" })).toBeDisabled();
+    await userEvent.setup().selectOptions(select, "");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ id: task.id, goalId: null })));
+  });
+
+  it("mantiene funcionando el formulario si los objetivos no están disponibles", async () => {
+    goalsMock.isError = true;
+    goalsMock.error = { code: "42P01" };
+    const onSave = vi.fn(async (input: unknown) => { void input; });
+    render(<TaskForm mode="create" workspaceId={workspaceId} onSave={onSave} onCancel={vi.fn()} />);
+    expect(screen.queryByLabelText("Objetivo")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Los objetivos no están disponibles todavía");
+    fireEvent.change(screen.getByLabelText("Título"), { target: { value: "Sin vincular" } });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0]?.[0]).not.toHaveProperty("goalId");
   });
 });
