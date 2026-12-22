@@ -1,0 +1,20 @@
+-- NO EJECUTAR en producción.
+-- Guion manual para una base local descartable con dos usuarios A/B,
+-- espacios separados, membresías y al menos una idea por espacio.
+-- Configurar claims/JWT en la sesión según el harness local existente.
+
+-- 1. Como usuario A, insertar una tarea propia en su workspace: debe funcionar.
+--    Verificar created_by = auth.uid() y completed_at IS NULL en status todo.
+-- 2. Como usuario B, A no debe ver tareas de B; UPDATE/DELETE sobre una tarea
+--    de B no debe afectar filas (o debe ser rechazado por RLS).
+-- 3. A no puede insertar tareas en el workspace de B ni con created_by de B.
+-- 4. A no puede enlazar source_inbox_item_id a una idea de B. Enlazar una idea
+--    del mismo workspace sí funciona.
+-- 5. Segundo INSERT con el mismo source_inbox_item_id falla (índice único).
+-- 6. status=done fija completed_at; cambiarlo a in_progress limpia completed_at.
+--    INSERT directamente como done también fija la marca temporal.
+-- 7. title vacío, solo espacios o > 200 caracteres falla; description > 2000
+--    falla; description NULL y límites válidos funcionan.
+-- 8. Como anon, SELECT/INSERT/UPDATE/DELETE no tienen privilegios.
+-- 9. UPDATE de workspace_id, created_by, source_inbox_item_id o completed_at
+--    no está permitido por privilegios de columna.

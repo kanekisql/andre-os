@@ -1,0 +1,23 @@
+-- SOLO ejecutar en una base de datos desechable, nunca en producción.
+-- Guion manual: requiere tasks y daily_priorities aplicadas, dos usuarios
+-- autenticados A/B, workspaces separados y tareas todo/in_progress/done.
+-- Configurar claims/JWT de cada usuario en el harness local.
+
+-- 1. Como A, crear varias prioridades propias en su workspace. Como B, la
+--    consulta de daily_priorities no debe mostrar ninguna fila de A.
+-- 2. Como A, intentar insertar indicando created_by de B. Debe rechazarse por
+--    la política INSERT (y/o el trigger); INSERT no concede esa columna.
+-- 3. Como A, priorizar una tarea del workspace B. El trigger debe rechazarla
+--    con mensaje de workspace/no visible.
+-- 4. Insertar slot = 4: debe fallar el CHECK slot entre 1 y 3.
+-- 5. Insertar dos prioridades de A para la misma fecha y slot: la segunda
+--    debe fallar por daily_priorities_workspace_author_date_slot_unique.
+-- 6. Insertar dos slots distintos de A para la misma tarea y fecha: la segunda
+--    debe fallar por daily_priorities_workspace_author_date_task_unique.
+-- 7. Intentar priorizar una tarea con status = 'done': debe fallar con el
+--    mensaje «No se puede priorizar una tarea completada.»
+-- 8. Como anon, SELECT/INSERT/UPDATE/DELETE deben carecer de privilegios.
+-- 9. Borrar una tarea priorizada como su autor: la fila de daily_priorities
+--    debe desaparecer por ON DELETE CASCADE.
+-- 10. Como B (aunque sea miembro del mismo workspace compartido), SELECT no
+--     debe revelar las prioridades personales de A.
