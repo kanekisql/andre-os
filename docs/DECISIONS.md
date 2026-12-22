@@ -285,3 +285,13 @@ Lectura por membresía y escritura por autor siguen ADR-023. RLS, triggers `priv
 - Completar objetivos es manual, incluso con progreso del 100 %.
 - La escritura queda restringida al autor por diseno SQL; RLS y grants aun no se verificaron en remoto.
 - Hay cuatro migraciones locales sin aplicar; aplicar en entorno autorizado y en el orden documentado.
+
+## ADR-035 — Índices locales de rendimiento y claves foráneas
+
+**Estado:** Aprobada; preparada localmente en F7-T2, no aplicada.
+
+**Contexto:** El recorrido de servicios confirmó consultas por workspace/orden en Tasks, Calendar y Goals, y cascadas por FK a tasks, goals y profiles. Algunas FKs carecen de índice en la columna referenciante; `tasks.goal_id`, en cambio, ya cuenta con índice en la migración de Goals.
+
+**Decisión:** Añadir los índices justificados en una migración independiente posterior a `goals`, con `CREATE INDEX IF NOT EXISTS` dentro de transacción. Conservar los índices previos. No usar `CONCURRENTLY`, incompatible con esta transacción; confirmar volumen y ventana de bloqueo antes de aplicar, sobre todo para tablas fundacionales con datos.
+
+**Consecuencia:** Se aceleran búsquedas de cascada/SET NULL y órdenes de listado verificados sin borrar datos ni reescribir migraciones anteriores. El rollback comentado elimina solo los índices de esta migración. El estado remoto de los IDs fundacionales sigue pendiente de comparación.
