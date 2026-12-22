@@ -73,3 +73,14 @@ El progreso se deriva de los hitos si existen; al borrar todos, pasa a tareas vi
 - lint: 0 errores y exactamente 9 avisos, todos preexistentes en Auth.
 - build: correcto, 2460 modulos; dos avisos Rollup por anotaciones PURE en Zod.
 - git diff --check: correcto. Revision UTF-8 por round-trip: 14 archivos validos, sin patrones comunes de mojibake.
+
+## Riesgos y pendientes de Fase 6
+
+- La consulta de tareas tiene un límite de 500 filas; el progreso solo refleja los datos cargados. La ventana de consulta/seguimiento es de 180 días.
+- El reordenamiento de hitos realiza escrituras secuenciales y no es atómico.
+- Una tarea puede vincularse a un solo objetivo.
+- Completar un objetivo es una acción manual, incluso cuando el progreso llega al 100 %.
+- Los tipos TypeScript están escritos a mano; verificar que sigan alineados con el esquema al aplicar migraciones.
+- La revisión responsive de esta fase fue estática; queda pendiente comprobación visual en dispositivos y navegador.
+- RLS no se ha verificado en remoto y las migraciones siguen sin aplicar remotamente.
+- Quedan cuatro migraciones pendientes, en este orden: tasks -> daily_priorities -> calendar_events -> goals.
